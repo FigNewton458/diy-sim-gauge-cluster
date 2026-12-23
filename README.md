@@ -1,21 +1,23 @@
 # Sim Gauge Cluster
 
-A physical analog gauge cluster for your desk: two real needles (speed and rpm), an LED ring that shows each car's redline and flashes when to shift, and a small screen with the gear, speed and shift points. It plugs into a Windows PC over USB and follows live **Forza Horizon 6** telemetry. There's also a browser version of the gauges for a phone, which needs no hardware.
+I built a physical analog gauge cluster for my desk. It has two real needles (speed and rpm), an LED ring that shows each car's redline and flashes when it's time to shift, and a small screen with the gear, speed and shift points. It plugs into a Windows PC over USB and follows live **Forza Horizon 6** telemetry. There's also a browser version of the gauges for a phone, which needs no hardware.
 
-It's a personal prototype, shared for hobbyists: one has been built, by a first-time solderer, and it works. It is not affiliated with or endorsed by Forza, Xbox, or any car maker.
+This is a personal project. I've built one, it was my first time soldering, and it works. I'm not selling it; I'm sharing everything so you can build your own. I have no affiliation with Forza, Xbox, or any car maker.
 
 ## Build your own
 
-1. **Try it with no hardware.** Do the Setup below, then `run.bat --mock --web`. `samples\cluster_demo.html` shows the finished front, animated, with nothing installed.
-2. **Buy the parts:** [docs/shopping_list.md](docs/shopping_list.md). The core is a Raspberry Pi Pico 2, two X27.168 gauge motors, two TB6612FNG driver boards, a 24-LED WS2812B ring and a 1.3" SH1106 OLED.
+1. **Try it with no hardware.** Do the Setup below, then run `run.bat --mock --web`. To see the finished front animated without installing anything, download the repo and open `samples\cluster_demo.html`.
+2. **Buy the parts.** My list is in [docs/shopping_list.md](docs/shopping_list.md). The core is a Raspberry Pi Pico 2, two X27.168 gauge motors, two TB6612FNG driver boards, a 24-LED WS2812B ring and a 1.3" SH1106 OLED.
 3. **Flash the Pico:** [firmware/README.md](firmware/README.md).
-4. **Wire it and test one part at a time:** [docs/wiring.md](docs/wiring.md), with diagrams in `docs/wiring_diagrams.html` and a multimeter check before each power-up. Never connect a motor straight to a Pico pin.
-5. **Print the enclosure:** STEP files are in `cad/out/`. The original is all ABS with a 0.2 mm nozzle, scaled in the slicer to 99.46% in X and Y for one spool's shrinkage, so measure your own. The two-colour faceplate is a separate download, `faceplate_bold.step`, on the [releases page](../../releases/latest). Open it as one object with two parts and give each part its own filament; it's already front down. (`cad/face.py` rebuilds it if you change something; packages in `cad/requirements.txt`.) Dimensions and reasons: [docs/enclosure.md](docs/enclosure.md).
+4. **Wire it and test one part at a time.** I followed [docs/wiring.md](docs/wiring.md), which has a multimeter check before each power-up; the diagrams are in `docs/wiring_diagrams.html`. Never connect a motor straight to a Pico pin.
+5. **Print the enclosure.** The STEP files are in `cad/out/`. I printed everything in ABS with a 0.2 mm nozzle and scaled it to 99.46% in X and Y in the slicer, because my ABS shrank 0.54%. Yours may differ, so measure it first. The two-colour faceplate is a separate download, `faceplate_bold.step`, on the [releases page](../../releases/latest). Open it as one object with two parts and give each part its own filament; it's already front down. My dimensions and the reasons behind them are in [docs/enclosure.md](docs/enclosure.md). If you want to change the faceplate, `cad/face.py` rebuilds it (packages in `cad/requirements.txt`).
 6. **Turn on telemetry in FH6:** Settings > HUD and Gameplay > Data Out = On, IP `127.0.0.1`, port `5610`. Then double-click `run.bat`.
 
-Known rough edge: the LED ring's wires have to pass through the ring retainer, which makes assembly awkward and can pull a connector loose. Check the ring before closing the box.
+**One thing I'd change:** the LED ring's wires have to pass through the ring retainer. It made assembly awkward, and it knocked one of my connectors loose. Check that the ring still lights up before you close the box.
 
-Some comments and documents mention "the owner": that's the person who built the first one. Car makers' logos and the car-name list aren't included. Without them the screen leaves the logo space empty, and you can type a car's name on the gear map page. To add your own logos, put 1-bit `.pbm` files up to 44 x 44 px in `config/logos/` (names in `pc/car_makes.py`).
+**When you see "the owner"** in the comments and documents, that's me.
+
+**What I left out:** the car makers' logos and the car-name list, because they aren't mine to share. Without them, the screen leaves the logo space empty, and you can type a car's name on the gear map page. To add your own logos, put 1-bit `.pbm` files up to 44 x 44 px in `config/logos/` (the names are in `pc/car_makes.py`).
 
 ## Setup (Windows 11, each PC once)
 
@@ -87,5 +89,5 @@ See [docs/protocol.md](docs/protocol.md).
 ## License
 
 - **Code and documentation:** [MIT](LICENSE).
-- **Enclosure design** (everything in `cad/`, and the dial artwork in `samples/faceplate/`): [CC BY-NC 4.0](cad/LICENSE.md). Print it, change it and share it with credit, but not commercially.
+- **Enclosure design** (everything in `cad/`, and the dial artwork in `samples/faceplate/`): [CC BY-NC 4.0](cad/LICENSE.md). You're welcome to print it, change it and share it with credit, but not commercially.
 - **Fonts** in `tools/faceplate_fonts/` keep their own SIL Open Font License, included beside them.
