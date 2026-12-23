@@ -2,7 +2,7 @@
 
 I built a physical analog gauge cluster for my desk. It has two real needles (speed and rpm), an LED ring that shows each car's redline and flashes when it's time to shift, and a small screen with the gear, speed and shift points. It plugs into a Windows PC over USB and follows live **Forza Horizon 6** telemetry. There's also a browser version of the gauges for a phone, which needs no hardware.
 
-This is a personal project. I've built one, it was my first time soldering, and it works. I'm not selling it; I'm sharing everything so you can build your own. I have no affiliation with Forza, Xbox, or any car maker.
+This is a personal project. I've built one, it was my first time soldering, and it works. I designed and built the hardware; the code was written with Claude Code. I'm not selling it; I'm sharing everything so you can build your own. I have no affiliation with Forza, Xbox, or any car maker.
 
 ## Build your own
 
@@ -17,7 +17,7 @@ This is a personal project. I've built one, it was my first time soldering, and 
 
 **When you see "the owner"** in the comments and documents, that's me.
 
-**What I left out:** the car makers' logos and the car-name list, because they aren't mine to share. Without them, the screen leaves the logo space empty, and you can type a car's name on the gear map page. To add your own logos, put 1-bit `.pbm` files up to 44 x 44 px in `config/logos/` (the names are in `pc/car_makes.py`).
+**Car logos:** my screen shows the current car's maker, but I left the logo art out because it isn't mine to share. Until you add some, that part of the screen stays empty. [docs/add_logos.md](docs/add_logos.md) shows how I made mine, with the tools and where I found each image.
 
 ## Setup (Windows 11, each PC once)
 
@@ -90,4 +90,5 @@ See [docs/protocol.md](docs/protocol.md).
 
 - **Code and documentation:** [MIT](LICENSE).
 - **Enclosure design** (everything in `cad/`, and the dial artwork in `samples/faceplate/`): [CC BY-NC 4.0](cad/LICENSE.md). You're welcome to print it, change it and share it with credit, but not commercially.
+- **Car names** (`config/car_names_fh6.json`) are from [HDR's list](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f), under its own [MIT license](config/car_names_LICENSE.txt).
 - **Fonts** in `tools/faceplate_fonts/` keep their own SIL Open Font License, included beside them.

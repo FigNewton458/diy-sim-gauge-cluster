@@ -38,7 +38,7 @@ _MAKES = {
     "Can-Am": "can_am", "Chevrolet": "chevrolet", "Citroen": "citroen", "Datsun": "datsun", "De Tomaso": "de_tomaso",
     "DeLorean": "delorean", "Dodge": "dodge", "Eunos": "eunos", "Exomotive": "exomotive", "Ferrari": "ferrari",
     "Fiat": "fiat", "Ford": "ford", "Funco": "funco", "Ginetta": "ginetta", "GMC": "gmc",
-    "Gordon Murray": "gordon_murray", "Hennessey": "hennessey", "Holden": "holden", "Honda": "honda",
+    "Gordon Murray": "gordon_murray", "Hennessey": "hennessey", "Hillman": "hillman", "Holden": "holden", "Honda": "honda",
     "Hyundai": "hyundai", "Jaguar": "jaguar", "Jeep": "jeep", "Jimco": "jimco", "Koenigsegg": "koenigsegg",
     "KTM": "ktm", "Lamborghini": "lamborghini", "Lancia": "lancia", "Land Rover": "land_rover", "Lexus": "lexus",
     "Lincoln": "lincoln", "Lotus": "lotus", "Lucid": "lucid", "Maserati": "maserati", "Mazda": "mazda",

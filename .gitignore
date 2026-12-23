@@ -21,6 +21,9 @@ firmware/.pio/
 Thumbs.db
 desktop.ini
 
+# Logo source images and trace sheets (docs/add_logos.md)
+logo-work/
+
 # OLED preview tool (U8g2 clone, objects, exe)
 tools/oled_preview/.cache/
 

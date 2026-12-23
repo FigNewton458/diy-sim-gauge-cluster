@@ -143,7 +143,7 @@ def test_damaged_name_files_are_ignored(tmp_path, capsys):
 def test_committed_list_resolves_the_recorded_cars():
     names = CarNames(local_path=Path("does-not-exist.json"))
     assert names.get(253) == "1994 Ferrari F355 Berlinetta"
-    assert names.get(1173) == "2010 Lamborghini Gallardo LP670-4 SV"
+    assert names.get(1173) == "2010 Lamborghini Murci\u00e9lago LP 670-4 SV"
 
 
 def test_recording_decodes_class_and_builds_a_map_close_to_the_real_rpm():
