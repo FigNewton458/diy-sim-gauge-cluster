@@ -1,0 +1,43 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large local drive recordings (owner 2026-11-01: keep out of the repo; sample_*.fh6rec is the committed one)
+pc/recordings/drive_validation_*.fh6rec
+pc/recordings/lap_legend_island_2026-11-01.fh6rec
+pc/recordings/lap_f355_2026-11-01.fh6rec
+
+# CAD scripts' own environment (docs/cad_brief.md)
+cad/.venv/
+
+# PlatformIO
+firmware/.pio/
+.pio/
+
+# Editors / OS
+.vscode/
+Thumbs.db
+desktop.ini
+
+# OLED preview tool (U8g2 clone, objects, exe)
+tools/oled_preview/.cache/
+
+# Car names typed on the phone (gear map page); per machine, so it never blocks a pull
+config/car_names_local.json
+
+# Combined CAD assemblies: 50+ MB each, rebuilt by cad/assembly.py
+cad/out/assembly*.step
+# Faceplate STEP files carry 157 artwork solids (25-55 MB each); rebuilt by cad/face.py in about a minute
+cad/out/faceplate*.step
+cad/out/coupon_inlay.step
+cad/out/coupon_dial.step
+cad/out/coupon_abs.step
+
+# Demo clips (pc/demo.py, docs/demo.md): game videos are ~150 MB a minute; copied to the laptop by hand
+demo/*
+!demo/README.md
+
+# OBS WebSocket password for run.bat --record ... --obs (per machine)
+config/obs_local.json

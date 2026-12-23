@@ -1,0 +1,104 @@
+# Milestone 1 console samples (captured 2026-10-31 on the dev PC, no game)
+
+## 1. Mock mode, 2 lines/s for 12 s:  run.bat --mock --print --print-hz 2 --duration 12
+
+Source: mock drive at 120 Hz
+Press Ctrl+C to stop.
+First packet: 324 bytes (matches expected 324)
+   0.02s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on     3 pkt/s
+   0.52s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on    63 pkt/s
+   1.02s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on   120 pkt/s
+   1.54s    0.6 mph    900 rpm  max  8500  idle  900  gear  1  race_on   121 pkt/s
+   2.02s    9.1 mph   1821 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s
+   2.52s   17.5 mph   3509 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s
+   3.04s   25.9 mph   5181 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s
+   3.52s   33.4 mph   6681 rpm  max  8500  idle  900  gear  1  race_on   121 pkt/s
+   4.02s   40.8 mph   8170 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s
+   4.52s   44.5 mph   5557 rpm  max  8500  idle  900  gear  2  race_on   120 pkt/s
+   5.04s   51.7 mph   6460 rpm  max  8500  idle  900  gear  2  race_on   120 pkt/s
+   5.54s   58.3 mph   7283 rpm  max  8500  idle  900  gear  2  race_on   120 pkt/s
+   6.02s   64.6 mph   8073 rpm  max  8500  idle  900  gear  2  race_on   120 pkt/s
+   6.52s   67.7 mph   6155 rpm  max  8500  idle  900  gear  3  race_on   120 pkt/s
+   7.02s   73.7 mph   6704 rpm  max  8500  idle  900  gear  3  race_on   121 pkt/s
+   7.54s   79.7 mph   7247 rpm  max  8500  idle  900  gear  3  race_on   120 pkt/s
+   8.02s   85.1 mph   7735 rpm  max  8500  idle  900  gear  3  race_on   120 pkt/s
+   8.52s   90.2 mph   8037 rpm  max  8500  idle  900  gear  4  race_on   120 pkt/s
+   9.02s   93.0 mph   6413 rpm  max  8500  idle  900  gear  4  race_on   121 pkt/s
+   9.52s   98.0 mph   6758 rpm  max  8500  idle  900  gear  4  race_on   120 pkt/s
+  10.02s  102.8 mph   7089 rpm  max  8500  idle  900  gear  4  race_on   121 pkt/s
+  10.54s  107.5 mph   7417 rpm  max  8500  idle  900  gear  4  race_on   121 pkt/s
+  11.04s  111.9 mph   7721 rpm  max  8500  idle  900  gear  4  race_on   121 pkt/s
+  11.52s  116.0 mph   8002 rpm  max  8500  idle  900  gear  4  race_on   120 pkt/s
+Packets: 1440   decode errors: 0   duration: 12.0 s
+
+## 2. Replay of the synthetic 0-200 recording at 4x (whole 43 s loop, 1 line per sim-second):
+##    run.bat --replay pc\recordings\synthetic_0-200.fh6rec --replay-speed 4 --print --print-hz 4
+
+Source: replay pc\recordings\synthetic_0-200.fh6rec at 4x
+Press Ctrl+C to stop.
+First packet: 324 bytes (matches expected 324)
+   0.02s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on     9 pkt/s
+   0.29s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on   137 pkt/s
+   0.52s   10.0 mph   1993 rpm  max  8500  idle  900  gear  1  race_on   249 pkt/s
+   0.79s   27.5 mph   5496 rpm  max  8500  idle  900  gear  1  race_on   377 pkt/s
+   1.04s   41.0 mph   6868 rpm  max  8500  idle  900  gear  2  race_on   481 pkt/s
+   1.27s   52.1 mph   6517 rpm  max  8500  idle  900  gear  2  race_on   480 pkt/s
+   1.54s   65.6 mph   7865 rpm  max  8500  idle  900  gear  3  race_on   480 pkt/s
+   1.78s   75.1 mph   6828 rpm  max  8500  idle  900  gear  3  race_on   481 pkt/s
+   2.04s   86.3 mph   7850 rpm  max  8500  idle  900  gear  3  race_on   480 pkt/s
+   2.29s   94.2 mph   6495 rpm  max  8500  idle  900  gear  4  race_on   481 pkt/s
+   2.53s  103.9 mph   7164 rpm  max  8500  idle  900  gear  4  race_on   481 pkt/s
+   2.79s  112.8 mph   7780 rpm  max  8500  idle  900  gear  4  race_on   480 pkt/s
+   3.02s  118.9 mph   6647 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+   3.27s  126.2 mph   6644 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+   3.52s  133.4 mph   7020 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+   3.79s  140.3 mph   7387 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+   4.03s  146.3 mph   7702 rpm  max  8500  idle  900  gear  5  race_on   481 pkt/s
+   4.27s  151.5 mph   7974 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+   4.52s  155.8 mph   6988 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   4.77s  160.2 mph   6537 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   5.02s  164.6 mph   6717 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   5.29s  168.9 mph   6893 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   5.52s  172.3 mph   7034 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   5.77s  175.8 mph   7174 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   6.02s  178.9 mph   7303 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   6.27s  181.8 mph   7421 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   6.52s  184.5 mph   7530 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   6.77s  186.9 mph   7630 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   7.02s  189.2 mph   7722 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   7.27s  191.3 mph   7807 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   7.52s  193.2 mph   7884 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   7.77s  194.9 mph   7956 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   8.02s  196.5 mph   8022 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   8.27s  198.0 mph   8082 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   8.52s  199.4 mph   8138 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   8.79s  200.0 mph   8163 rpm  max  8500  idle  900  gear  6  race_on   480 pkt/s
+   9.02s  179.4 mph   7323 rpm  max  8500  idle  900  gear  6  race_on   479 pkt/s
+   9.27s  139.4 mph   5690 rpm  max  8500  idle  900  gear  6  race_on   479 pkt/s
+   9.52s   99.4 mph   4058 rpm  max  8500  idle  900  gear  6  race_on   481 pkt/s
+   9.77s   59.4 mph   3127 rpm  max  8500  idle  900  gear  5  race_on   480 pkt/s
+  10.02s   19.4 mph   3883 rpm  max  8500  idle  900  gear  1  race_on   480 pkt/s
+  10.27s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on   479 pkt/s
+  10.52s    0.0 mph      0 rpm  max  8500  idle  900  gear  N  no_race   479 pkt/s
+Source finished.
+Packets: 5166   decode errors: 0   duration: 10.8 s
+
+## 3. Raw verification view:  run.bat --mock --print --raw
+
+Source: mock drive at 120 Hz
+Press Ctrl+C to stop.
+First packet: 324 bytes (matches expected 324)
+   0.02s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on     3 pkt/s  raw gear= 11 steer=   0 clutch=  0 last_byte=  0
+   0.52s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on    63 pkt/s  raw gear= 11 steer=   0 clutch=  0 last_byte=  0
+   1.02s    0.0 mph    900 rpm  max  8500  idle  900  gear  N  race_on   120 pkt/s  raw gear= 11 steer=   0 clutch=  0 last_byte=  0
+   1.52s    0.3 mph    900 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s  raw gear=  1 steer=   0 clutch=  0 last_byte=  0
+   2.04s    9.4 mph   1878 rpm  max  8500  idle  900  gear  1  race_on   120 pkt/s  raw gear=  1 steer=   0 clutch=  0 last_byte=  0
+   2.54s   17.8 mph   3564 rpm  max  8500  idle  900  gear  1  race_on   121 pkt/s  raw gear=  1 steer=   0 clutch=  0 last_byte=  0
+Packets: 360   decode errors: 0   duration: 3.0 s
+
+## 4. Live UDP mode with the game not running:  run.bat --print
+
+Source: listening for FH6 Data Out on UDP 127.0.0.1:5610
+Press Ctrl+C to stop.
+No packets yet. In FH6: Settings > HUD and Gameplay > Data Out = On, IP 127.0.0.1, port 5610.
+Packets: 0   decode errors: 0   duration: 6.0 s

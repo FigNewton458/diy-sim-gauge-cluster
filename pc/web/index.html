@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Gauge Cluster</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="cluster">
+  <div class="g" id="speedo"></div>
+  <div class="scr" id="screen"></div>
+  <div class="g" id="tach"></div>
+</main>
+<div id="status" aria-live="polite">loading…</div>
+<button id="fullscreen" type="button" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button>
+<script src="gauge_model.js"></script>
+<script src="drive_profile.js"></script>
+<script src="gauge.js"></script>
+</body>
+</html>

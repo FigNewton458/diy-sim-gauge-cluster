@@ -1,0 +1,9 @@
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.pdf binary
+*.fh6rec binary
+# Generated files are checked byte-for-byte by tests; keep LF everywhere.
+firmware/include/gauge_config.h text eol=lf
+tests/vectors/** text eol=lf
+samples/gauge_demo.html text eol=lf

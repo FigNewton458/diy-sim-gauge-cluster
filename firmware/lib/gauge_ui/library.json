@@ -1,0 +1,7 @@
+{
+  "name": "gauge_ui",
+  "version": "0.1.0",
+  "description": "OLED screen layouts (splash, no signal, gear + mph). Uses only U8g2's U8G2 class, so the PC preview tool renders the same code. U8g2 comes from lib_deps in platformio.ini.",
+  "frameworks": "*",
+  "platforms": "*"
+}

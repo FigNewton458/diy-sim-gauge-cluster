@@ -1,0 +1,112 @@
+{
+  "_comment": "Single source of truth for gauge behavior. Read by the PC app, served to the browser at /config.json, and compiled into firmware/include/gauge_config.h by tools/gen_firmware_config.py. Edit here, never in the generated header.",
+
+  "style": "classic_oem",
+
+  "speedo": {
+    "min_value": 0,
+    "max_value": 250,
+    "units": "mph",
+    "sweep_deg": 270,
+    "major_tick_every": 25,
+    "minor_ticks_per_major": 4,
+    "label_every": 50
+  },
+
+  "tach": {
+    "min_value": 0,
+    "max_value": 12000,
+    "units": "rpm",
+    "sweep_deg": 270,
+    "major_tick_every": 1000,
+    "minor_ticks_per_major": 4,
+    "label_every": 1000,
+    "label_divisor": 1000
+  },
+
+  "tach_scaling": {
+    "_comment": "For rare engines above 12,500 rpm redline, display current rpm and redline at half scale so the redline lands at or below 7,500 rpm on the fixed 0-12,000 dial.",
+    "threshold_rpm": 12500,
+    "high_rpm_factor": 0.5
+  },
+
+  "peg_wiggle": {
+    "_comment": "When a needle's value is above its dial max (speed > speedo.max_value, displayed rpm > tach.max_value), its target oscillates between full scale and full scale - amplitude_deg at hz, before the lag/slew filter (so the filter softens it). Each needle wiggles independently. amplitude_deg 0 turns it off. See docs/gauge_model.md 1b.",
+    "amplitude_deg": 4,
+    "hz": 3
+  },
+
+  "needle": {
+    "_comment": "First-order lag toward target, then slew clamp, then motor step-rate clamp. Times in seconds. max_step_rate_hz: measured 2026-11-14 on the tach X27 through a TB6612 with the needle on (mark test, 5 sweeps each): 600, 900 and 1200 held position, 1800 lost steps. 1200 = 400 deg/s at 945 steps/315 deg.",
+    "lag_tau_s": 0.08,
+    "max_slew_deg_per_s": 600,
+    "max_step_rate_hz": 1200
+  },
+
+  "motor": {
+    "_comment": "X27.168. Measured 2026-11-15 on the speedo X27 (TB6612, needle on): free to 970 steps, barely moves 970->980, buzzes at 1000, so ~980 steps (~327 deg at 3 steps/deg) to the CW stop. Kept at 945/315: only the 3 steps/deg ratio sets the needle scale, the dials use 810 steps, and homing (945 + 30) still clears 810.",
+    "total_steps": 945,
+    "total_travel_deg": 315,
+    "home_overshoot_steps": 30
+  },
+
+  "redline": {
+    "_comment": "Relative to the car's SHIFT rpm (shift_light below), not max_rpm (2026-11-01). Red zone on the arc starts at shift_rpm + zone_start_offset_rpm. The 6 shift LEDs below the dial flash red from shift_flash_pct * the current gear's upshift rpm (a little early for reaction time), or blue for a downshift, at shift_flash_hz.",
+    "zone_start_offset_rpm": 0,
+    "shift_flash_pct": 0.97,
+    "shift_flash_hz": 8
+  },
+
+  "shift_light": {
+    "_comment": "PC-side learner (pc/shift_point.py, docs/gauge_model.md 3g): per car, a full-throttle power curve and per-gear ratios. shift_rpm (the arc's red zone) = end of the peak-power plateau below the rev limiter; until learned, fallback_frac * max_rpm (the firmware uses the same fallback when the serial line has no shift_rpm). Per gear: upshift where the next gear makes as much power at the same speed (else at the limiter); downshift hint when the gear below makes downshift_margin more power (and wouldn't ask straight back up). min_throttle 0..1; bin_rpm in rpm; min_span_frac, min_shift_frac (a learned shift rpm below this is ignored as noise) and fallback_frac are fractions of max_rpm; downshift_require_throttle false = blue also while braking/coasting. Hint timeout (2026-11-01, owner): a hint that stays on for hint_timeout_s goes dark (top gear at the limiter, a drift, a deliberate hold); it re-arms on a gear change, a new hint (up/down switch or a new downshift target), or once the hint's condition has been clear for hint_rearm_s. Gaps shorter than hint_rearm_s don't restart the timer. Seconds.",
+    "fallback_frac": 0.85,
+    "min_throttle": 0.98,
+    "bin_rpm": 100,
+    "min_samples": 5,
+    "plateau_frac": 0.99,
+    "limiter_neg_frac": 0.4,
+    "min_span_frac": 0.15,
+    "min_shift_frac": 0.6,
+    "min_ratio_samples": 20,
+    "downshift_margin": 0.07,
+    "downshift_require_throttle": false,
+    "hint_timeout_s": 2.0,
+    "hint_rearm_s": 1.0
+  },
+
+  "led_ring": {
+    "_comment": "See docs/gauge_model.md. Brightness 0-255. Zones: red from the first LED whose center is >= shift_rpm + redline.zone_start_offset_rpm, but never past the last LED (at least one red, 2026-11-14 owner); yellow for the yellow_led_count LEDs just below red (was yellow_start_frac 0.6, up to 5+ yellows); green below.",
+    "count": 24,
+    "first_led_index": 9,
+    "arc_led_count": 18,
+    "base_brightness": 2,
+    "lit_brightness": 12,
+    "yellow_led_count": 3
+  },
+
+  "boot": {
+    "_comment": "Power-on self-test while the needles home and sweep (docs/gauge_model.md 3i, 5d; owner 2026-11-07). anim_ms: the LED ring and OLED boot animation length, sized to end with the needles. 2400 is a placeholder (homing ~1 s + sweep up, 200 ms hold, sweep down); set it to the measured needle boot time after M2. The boot ends when both the needles and this time are done.",
+    "anim_ms": 2400
+  },
+
+  "oled": {
+    "_comment": "Gear box on the OLED (and its browser mock) flashes inverted when the gear changes; see docs/gauge_model.md section 5. Upshift = forward gear to a higher forward gear; downshift = to a lower one, kept noticeably shorter. Changes to or from R or N, and the first gear after reset or no signal, don't flash. If the game reports N mid-shift (forward gear -> N), the box instead stays inverted for as long as that N lasts, but only while speed >= shift_neutral_min_mph (mph; once it drops below, off for the rest of that N) and for at most shift_neutral_max_ms, so a car sitting in N never leaves the box solid white. Milliseconds unless noted. The rpm shift-range warning is the LED ring's job only.",
+    "upshift_flash_ms": 250,
+    "downshift_flash_ms": 100,
+    "shift_neutral_min_mph": 5,
+    "shift_neutral_max_ms": 1000
+  },
+
+  "ports": {
+    "udp_listen_host": "127.0.0.1",
+    "udp_listen_port": 5610,
+    "web_port": 8765,
+    "output_rate_hz": 60
+  },
+
+  "serial": {
+    "usb_vid": "0x2E8A",
+    "baud": 115200,
+    "no_signal_timeout_s": 1.0
+  }
+}

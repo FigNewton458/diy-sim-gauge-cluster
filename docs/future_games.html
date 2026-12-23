@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Future Games Research</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root{
+    --bg:#f4f6f7; --panel:#ffffff; --ink:#1d2329; --muted:#5d6872; --line:#c9d1d7; --accent:#1f6f8b;
+  --ok:#2f855a; --warn:#c0392b; --amber:#a86400;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13181c; --panel:#1b2228; --ink:#e3e8ec; --muted:#9aa6b0; --line:#34404a; --accent:#5fb4d2;
+  --ok:#5fcf8f; --warn:#ff6b5e; --amber:#e8ad55; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13181c; --panel:#1b2228; --ink:#e3e8ec; --muted:#9aa6b0; --line:#34404a; --accent:#5fb4d2;
+  --ok:#5fcf8f; --warn:#ff6b5e; --amber:#e8ad55; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:600 2.1rem/1.1 var(--display);letter-spacing:.01em;margin:0 0 6px;text-wrap:balance}
+h2{font:600 1.45rem/1.2 var(--display);margin:0;text-wrap:balance}
+h3{font:600 1.05rem/1.25 var(--display);margin:6px 0 0}
+p{margin:0}
+a{color:var(--accent)}
+code{font:.88em var(--mono);overflow-wrap:anywhere}
+.step{font:500 .78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--muted);max-width:76ch}
+header{display:grid;gap:12px}
+section{display:grid;gap:12px;margin-top:40px;scroll-margin-top:12px;min-width:0}
+section>*{min-width:0}
+.back{font:.78rem var(--mono);color:var(--muted);text-decoration:none;justify-self:start}
+.back:hover{color:var(--accent)}
+
+/* Jump links and confidence tags */
+.jump{display:flex;flex-wrap:wrap;gap:6px}
+.jump a{font:500 .82rem var(--mono);color:var(--ink);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 9px}
+.jump a:hover{border-color:var(--accent);color:var(--accent)}
+.legend{display:grid;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.legend p{display:flex;gap:10px;align-items:baseline}
+.tag{display:inline-block;font:500 .7rem var(--mono);padding:0 6px;border-radius:4px;border:1px solid;white-space:nowrap;vertical-align:.08em}
+.legend .tag{min-width:92px;text-align:center}
+.tag.doc{color:var(--ok);border-color:var(--ok)}
+.tag.com{color:var(--accent);border-color:var(--accent)}
+.tag.unv{color:var(--amber);border-color:var(--amber)}
+.tag.iface{color:var(--muted);border-color:var(--line)}
+
+/* Panels and callouts */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:0}
+.callout{display:grid;gap:6px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px}
+.callout.warn{border-left-color:var(--warn)}
+.callout.ok{border-left-color:var(--ok)}
+.callout ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.muted{color:var(--muted)}
+pre{margin:0;background:color-mix(in srgb,var(--ink) 6%,var(--panel));border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;font:.86rem/1.45 var(--mono)}
+pre code{font:inherit;overflow-wrap:normal}
+
+/* Tables */
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-size:.9rem;width:100%}
+th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child>td{border-bottom:0}
+th{font:600 .72rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.map td:first-child{font:.84rem var(--mono);white-space:nowrap}
+.map td:nth-child(2){min-width:130px}
+.map tr.gap td{background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.map tr.win td{background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.map tr.gap td:first-child,.map tr.win td:first-child{padding-left:6px}
+
+/* Summary table: the row labels stay in view when it scrolls sideways on a phone */
+.summary table{min-width:840px}
+.summary th:first-child,.summary td:first-child{position:sticky;left:0;background:var(--panel);font-weight:600;padding-right:14px;min-width:150px}
+.summary th{white-space:normal;vertical-align:bottom}
+.summary th.now{color:var(--accent)}
+.summary code{overflow-wrap:normal}
+.y{color:var(--ok)}
+.n{color:var(--warn);font-weight:600}
+.m{color:var(--amber)}
+
+/* Lists */
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:s}
+ol.steps>li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:26px 1fr;gap:0 8px}
+ol.steps>li::before{content:counter(s);font:600 .95rem var(--mono);color:var(--accent)}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.notes>li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.notes b:first-child{display:block;font-family:var(--display);font-size:1.02rem;margin-bottom:2px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.count{font:.8rem var(--mono);color:var(--muted)}
+.count b{color:var(--ok)}
+ul.check{list-style:none;margin:0;padding:6px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+ul.check li+li{border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+ul.check label{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:7px 0;cursor:pointer}
+ul.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ok);cursor:pointer}
+ul.check input:checked+span{color:var(--muted);text-decoration:line-through}
+.sources{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.sources ul{margin:4px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.9rem}
+.foot{color:var(--muted);font-size:.85rem;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header id="top">
+  <div class="step">Sim gauge cluster · later, not v1 · 2026-11-08</div>
+  <h1>Future games research</h1>
+  <p class="lede">What Assetto Corsa, Assetto Corsa Competizione, Assetto Corsa Evo, DiRT Rally and DiRT Rally 2.0 output, how each would feed the cluster, and what to check first on each. <b>Research only: nothing here is built, and none of it has been checked against a running game.</b> v1 stays Forza Horizon 6.</p>
+  <nav class="jump" aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#arch">Architecture</a><a href="#detect">Auto-detect</a><a href="#ac">AC classic</a><a href="#acc">ACC</a><a href="#evo">AC Evo</a><a href="#dr2">DiRT Rally 2.0</a><a href="#dr1">DiRT Rally</a><a href="#first">First session</a><a href="#open">Open decisions</a><a href="#sources">Sources</a>
+  </nav>
+  <div class="legend">
+    <p><span class="tag doc">Doc</span><span>A published spec for that game.</span></p>
+    <p><span class="tag com">Community</span><span>A third-party parser or reverse-engineered notes. Usually right; offsets still need checking.</span></p>
+    <p><span class="tag unv">Unverified</span><span>A gap, or an inference. Test it before relying on it.</span></p>
+  </div>
+</header>
+
+<section id="summary">
+  <div class="step">1 · At a glance</div>
+  <h2>How the games compare</h2>
+  <div class="panel tbl summary"><table>
+    <tr><th></th><th class="now">FH6 (today)</th><th>AC classic</th><th>ACC</th><th>AC Evo</th><th>DiRT Rally 2.0</th><th>DiRT Rally</th></tr>
+    <tr><td>Interface</td><td>UDP</td><td>Shared memory</td><td>Shared memory</td><td>Shared memory</td><td>UDP</td><td>UDP</td></tr>
+    <tr><td>One-time setup</td><td>In-game Data Out</td><td class="y">None</td><td class="y">None</td><td class="y">None</td><td class="m">Edit an XML file</td><td class="m">Edit an XML file</td></tr>
+    <tr><td>Max rpm</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+    <tr><td>Gear count</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="y">Yes</td><td class="y">Yes</td><td class="m">Unverified</td></tr>
+    <tr><td>Pause / menu state</td><td class="y"><code>IsRaceOn</code></td><td class="y"><code>status</code> field</td><td class="y"><code>status</code> field</td><td class="y"><code>status</code> field</td><td class="n">None</td><td class="n">None</td></tr>
+    <tr><td>Car identity</td><td class="y"><code>CarOrdinal</code></td><td class="y">Model string</td><td class="y">Model string</td><td class="y">Model string</td><td class="n">None</td><td class="n">None</td></tr>
+    <tr><td>Engine power</td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="y">Yes (<code>current_bhp</code>, <code>current_torque</code>)</td><td class="n">No</td><td class="n">No</td></tr>
+    <tr><td>Needles, OLED, fallback shift light</td><td class="y">Done</td><td class="y">Should work</td><td class="y">Should work</td><td class="y">Should work</td><td class="y">Should work</td><td class="y">Should work</td></tr>
+    <tr><td>Learned red/blue shift map</td><td class="y">Done</td><td class="m">Needs a substitute for power</td><td class="m">Fallback, or a per-car table</td><td class="y">Should work</td><td class="m">Fallback only for now</td><td class="m">Fallback only for now</td></tr>
+    <tr><td>Layout stability</td><td class="y">Fixed</td><td class="y">Stable, game is finished</td><td class="y">Stable; check for a newer doc</td><td class="n">Early access, has had breaking changes</td><td class="y">Stable</td><td class="y">Stable</td></tr>
+  </table></div>
+  <div class="callout ok">
+    <p><b>Suggested order:</b> AC classic (the owner owns it, and it needs no setup), then ACC if wanted (nearly the same reader), then DiRT Rally 2.0, then DiRT Rally, then Evo once its layout settles. Evo is the most complete data source here, but the riskiest to build against today.</p>
+  </div>
+</section>
+
+<section id="arch">
+  <div class="step">2 · Architecture</div>
+  <h2>What we already have, and what every new game needs</h2>
+  <div class="callout ok">
+    <p><b>The firmware doesn't change for any of these games.</b> The Pico sees only our serial lines, never the game, so it can't detect anything itself. The PC normalizes each game into <code>T</code> frames and announces it with a <code>G</code> line. The existing limits fit (gear −1..10, half-scale tach above 12,500 rpm, game id up to 8 characters, name up to 20).</p>
+  </div>
+  <p>Suggested <code>G</code> values: <code>ac,Assetto Corsa</code> · <code>acc,Assetto Corsa Comp</code> (the full name is over the 20-character limit) · <code>acevo,Assetto Corsa EVO</code> · <code>dr,DiRT Rally</code> · <code>dr2,DiRT Rally 2.0</code></p>
+  <h3>PC-side changes</h3>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Where</th><th>Today</th><th>Change</th></tr>
+    <tr><td>pc/gauge_bridge.py</td><td><code>Bridge._read</code> calls <code>forza_fh6.decode</code> directly</td><td>Each source brings its own decoder and <code>GAME</code></td></tr>
+    <tr><td>pc/sources.py</td><td>Every source yields FH6 packets</td><td>Add a shared-memory source and an auto-detect source</td></tr>
+    <tr><td>pc/serial_output.py</td><td>Sends <code>G</code> only at connect</td><td>Send <code>G</code> when the game changes, before its first <code>T</code></td></tr>
+    <tr><td>pc/web_output.py</td><td><code>game</code> fixed at startup</td><td>Update it when the game changes</td></tr>
+    <tr><td>pc/recording.py</td><td>Magic is <code>FH6REC</code>, no game tag</td><td>Tag each recording with its game. AC snapshots (physics page + status + static fields) fit the existing record format</td></tr>
+    <tr><td>pc/car_names.py</td><td>Gear map page looks names up by numeric id</td><td>Use the game's own car string where there is one</td></tr>
+    <tr><td>pc/shift_point.py</td><td>A source with no power counts every full-throttle sample as a fuel cut</td><td>Skip <code>add_power</code> when the source has no power; otherwise the map page reports a false limiter near half of max rpm</td></tr>
+  </table></div>
+</section>
+
+<section id="detect">
+  <div class="step">3 · Auto-detection</div>
+  <h2>The user launches a game and the cluster follows</h2>
+  <p class="lede">All of this runs on the PC.</p>
+  <ol class="steps">
+    <li><span>Listen for all UDP games at once: 5610 (FH6) and 20777 (DiRT). A busy port must be a warning here, not the fatal <code>SourceError</code> it is today, since SimHub or an F1 game may hold 20777.</span></li>
+    <li><span>Identify UDP games by packet length: 324 bytes = FH6, 264 = DiRT Rally 2.0. DiRT Rally may be 256 <span class="tag com">Community</span> (from a 2015-era post; check it, since it may have grown with game updates).</span></li>
+    <li><span>Poll the process list every 500 ms to 1 s for shared-memory games. <b>Treat the executable as the signal,</b> and only open the segments once it's running.</span></li>
+    <li><span>Close the segments when the process exits.</span></li>
+    <li><span>The first source with live data wins. Another can take over only after the current one has been silent for more than 1 s (<code>serial.no_signal_timeout_s</code>), so the needles are at rest for the short flash write the <code>G</code> line can trigger.</span></li>
+  </ol>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Game</th><th>Executable</th><th>Segments</th><th>Confidence</th></tr>
+    <tr><td>AC classic</td><td><code>acs.exe</code>, <code>acs_x86.exe</code></td><td><code>Local\acpmf_physics</code>, <code>_graphics</code>, <code>_static</code></td><td><span class="tag com">Community</span> <code>AssettoCorsa.exe</code> is only the launcher</td></tr>
+    <tr><td>AC Evo</td><td><code>AssettoCorsaEVO.exe</code></td><td><code>Local\acevo_pmf_physics</code>, <code>_graphics</code>, <code>_static</code></td><td><span class="tag doc">Doc</span> for segments, <span class="tag com">Community</span> for the executable</td></tr>
+    <tr><td>ACC</td><td><code>AC2-Win64-Shipping.exe</code>, <code>acc.exe</code></td><td>Same <code>acpmf_</code> names as classic (<a href="#acc">§5</a>)</td><td><span class="tag com">Community</span> The first name also appears in ACC's Steam depot listing</td></tr>
+    <tr><td>AC Rally</td><td><code>acr.exe</code></td><td>Same <code>acpmf_</code> names as classic</td><td><span class="tag com">Community</span> Not planned</td></tr>
+    <tr><td>DiRT Rally 2.0</td><td><code>DirtRally2.exe</code></td><td>UDP</td><td><span class="tag unv">Unverified</span> Only needed if packet length isn't enough</td></tr>
+    <tr><td>DiRT Rally</td><td>Not found</td><td>UDP</td><td><span class="tag unv">Unverified</span> Check the install folder</td></tr>
+  </table></div>
+  <div class="callout warn">
+    <p><b>Pitfalls, tested on the dev PC 2026-11-08 with Python and a stand-in segment:</b></p>
+    <ul>
+      <li><code>mmap.mmap(-1, size, tagname=...)</code> <b>silently creates the segment if it's missing</b>, even with <code>ACCESS_READ</code>. Opening it says nothing about whether the game runs. <code>OpenFileMappingW</code> (via <code>ctypes</code>) correctly fails with error 2.</li>
+      <li>While any handle stays open, the segment and its last values survive after the writer exits. A frozen <code>packetId</code> means stale data. Other tools can hold it open too.</li>
+      <li>The segment names alone can't separate classic AC from ACC or AC Rally, which is why the executable decides.</li>
+    </ul>
+  </div>
+  <p><b>Still manual:</b> turning on telemetry in FH6 or the DiRT XML (once each), and starting <code>run.bat</code>. Starting the app at login is the last step to "user does nothing"; it's a scope decision.</p>
+  <p><b>Testable without the games:</b> a Python script can pose as AC by creating those segments and writing to them (tested above), with the process check injected. A UDP sender covers DiRT.</p>
+</section>
+
+<section id="ac">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">4 · Assetto Corsa (classic) · <span class="tag iface">shared memory</span></div>
+  <h2>The best place to start</h2>
+  <p class="lede">Three shared-memory pages. 4-byte packing, little-endian, text is UTF-16. Offsets are calculated from a <span class="tag com">Community</span> port of the header (<code>simetry</code>); the header's field order also appears in a forum copy.</p>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Telemetry</th><th>AC field</th><th>Page, offset</th><th>Notes</th></tr>
+    <tr><td>speed_mph</td><td><code>speedKmh</code></td><td>physics 28</td><td>× 0.621371</td></tr>
+    <tr><td>rpm</td><td><code>rpms</code> (int)</td><td>physics 20</td><td></td></tr>
+    <tr><td>max_rpm</td><td><code>maxRpm</code> (int)</td><td>static 412</td><td>Compare with the real limiter</td></tr>
+    <tr><td>gear</td><td><code>gear</code> (int)</td><td>physics 16</td><td>Subtract 1: 0 = R, 1 = N, 2 = 1st. Encoding comes from Evo's doc; confirm</td></tr>
+    <tr><td>race_on</td><td><code>status</code></td><td>graphics 4</td><td>0 off, 1 replay, 2 live, 3 pause. <code>race_on</code> = live only</td></tr>
+    <tr><td>car_id</td><td><code>carModel</code> (UTF-16, 33 chars)</td><td>static 68</td><td>Hash to an int; keep the string for the map page</td></tr>
+    <tr><td>throttle</td><td><code>gas</code></td><td>physics 4</td><td>0..1</td></tr>
+    <tr><td>clutch</td><td><code>clutch</code></td><td>physics 364</td><td>Direction unverified. Evo documents 0 = engaged. The learner needs exactly 0 when clutch is out, so it may need a threshold</td></tr>
+    <tr><td>drive_wheel_rad_s</td><td><code>wheelAngularSpeed[4]</code></td><td>physics 104</td><td>No drivetrain field. Use the faster axle under throttle, which works for FWD, RWD and AWD</td></tr>
+    <tr><td>tire_slip</td><td><code>slipRatio[4]</code></td><td>physics, near the end</td><td>Check it's populated; <code>wheelSlip</code> (56) is the alternative</td></tr>
+    <tr class="gap"><td>power_w</td><td><b>None</b></td><td></td><td>See below</td></tr>
+    <tr><td>idle_rpm, car_class, car_pi</td><td>None</td><td></td><td>Display only; not sent to the Pico</td></tr>
+  </table></div>
+  <p>Why not AC's UDP interface (port 9996, <span class="tag com">Community</span> docs): it needs a handshake while the game runs and has no max rpm. It does have <code>isEngineLimiterOn</code>, which shared memory lacks.</p>
+  <h3>Power substitute, best first</h3>
+  <ol class="steps">
+    <li><span><b>Tire force × speed:</b> Σ<code>fx</code> × velocity, from the <code>fx[4]</code> array near the end of physics. Not skewed by aero drag. Whether AC fills it in is unverified, and the end of the Community layout matches ACC's published one, so classic's page may stop before it. ACC's doc marks <code>fx</code> "Not shown in ACC" (<a href="#acc">§5</a>).</span></li>
+    <li><span><b>Longitudinal acceleration × speed:</b> <code>accG[2]</code> (physics 44). Reads low at high speed because of drag, which would pull the apparent power peak down.</span></li>
+  </ol>
+  <p>Either way the learner's limiter logic needs work, since it expects power ≤ 0 at fuel cut. Candidates: <code>currentMaxRpm</code>, or a sharp drop in force near max rpm.</p>
+  <div class="head"><h3>Look for</h3><span class="count"></span></div>
+  <ul class="check" data-k="ac">
+    <li><label><input type="checkbox"><span>Offsets line up with the HUD (speed, rpm, gear, throttle).</span></label></li>
+    <li><label><input type="checkbox"><span><code>maxRpm</code> versus the rpm where the limiter really bites. Does <code>currentMaxRpm</code> differ?</span></label></li>
+    <li><label><input type="checkbox"><span>Clutch direction, and whether it reads exactly 0 with auto-clutch.</span></label></li>
+    <li><label><input type="checkbox"><span><code>fx</code>, <code>slipRatio</code>, <code>currentMaxRpm</code> are populated, not zero.</span></label></li>
+    <li><label><input type="checkbox"><span>Sign of <code>accG[2]</code> under acceleration.</span></label></li>
+    <li><label><input type="checkbox"><span><code>status</code> through pause, replay, leaving a session, quitting to the launcher.</span></label></li>
+    <li><label><input type="checkbox"><span><code>packetId</code> behavior while paused.</span></label></li>
+    <li><label><input type="checkbox"><span>Physics update rate, to set the poll rate (bridge output stays at 60 Hz).</span></label></li>
+    <li><label><input type="checkbox"><span>Content Manager still starts <code>acs.exe</code> (Unverified, though expected).</span></label></li>
+    <li><label><input type="checkbox"><span>Whether the static page refreshes when changing car without quitting.</span></label></li>
+    <li><label><input type="checkbox"><span>High-rpm cars (open-wheelers) on the half-scale tach.</span></label></li>
+  </ul>
+</section>
+
+<section id="acc">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">5 · Assetto Corsa Competizione · <span class="tag iface">shared memory</span></div>
+  <h2>Nearly the same reader as classic</h2>
+  <p class="lede">Source: Kunos's own <i>ACC Shared Memory v1.7.6</i> (March 2021), the newest version found. The game has been updated since, so look for a newer copy before building.</p>
+  <div class="callout ok">
+    <p><b>The fields we need sit at the same offsets as classic AC</b> (<a href="#ac">§4</a>): the doc's field order and types match classic's through <code>clutch</code>, and the static page through <code>maxRpm</code>. One reader with a small per-game table should cover both. Segments are the same <code>Local\acpmf_*</code>, so the executable decides which game it is (<a href="#detect">§3</a>).</p>
+  </div>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Telemetry</th><th>ACC field</th><th>Page, offset</th><th>Notes</th></tr>
+    <tr><td>speed_mph</td><td><code>speedKmh</code></td><td>physics 28</td><td>× 0.621371</td></tr>
+    <tr><td>rpm</td><td><code>rpm</code> (int)</td><td>physics 20</td><td>Named <code>rpms</code> on classic</td></tr>
+    <tr><td>max_rpm</td><td><code>maxRpm</code> (int)</td><td>static 412</td><td>Physics also has <code>currentMaxRpm</code>; the doc types it float, one Community port int32</td></tr>
+    <tr><td>gear</td><td><code>gear</code> (int)</td><td>physics 16</td><td>The doc says only "Current gear". <span class="tag com">Community</span> 0 = R, 1 = N, 2 = 1st, so subtract 1. One Rust crate documents 0 = N, 1 = 1st, probably after converting it</td></tr>
+    <tr><td>race_on</td><td><code>status</code></td><td>graphics 4</td><td>0 off, 1 replay, 2 live, 3 pause <span class="tag doc">Doc</span> <code>race_on</code> = live only</td></tr>
+    <tr><td>car_id</td><td><code>carModel</code> (UTF-16, 33 chars)</td><td>static 68</td><td>Hash to an int. The doc's Appendix 2 maps ids to names (e.g. <code>ferrari_488_gt3</code>); cars added since 2021 won't be on it</td></tr>
+    <tr><td>throttle</td><td><code>gas</code></td><td>physics 4</td><td>0..1</td></tr>
+    <tr><td>clutch</td><td><code>clutch</code></td><td>physics 364</td><td>Pedal value; <span class="tag com">Community</span> says 0 = not pressed</td></tr>
+    <tr><td>drive_wheel_rad_s</td><td><code>wheelAngularSpeed[4]</code></td><td>physics 104</td><td>rad/s, FL/FR/RL/RR <span class="tag doc">Doc</span> No drivetrain field</td></tr>
+    <tr><td>tire_slip</td><td><code>slipRatio[4]</code></td><td>physics, near the end</td><td>Not marked unused <span class="tag doc">Doc</span> Confirm it's populated</td></tr>
+    <tr class="gap"><td>power_w</td><td><b>None</b></td><td></td><td><code>fx</code>, <code>maxPower</code> and <code>maxTorque</code> are all marked "Not shown in ACC"</td></tr>
+    <tr><td>idle_rpm, car_class, car_pi</td><td>None</td><td></td><td>Display only; not sent to the Pico</td></tr>
+  </table></div>
+  <h3>Differences from classic that matter</h3>
+  <ul class="notes">
+    <li><b>The tire-force substitute isn't available</b> A learned map would have to use acceleration × speed, which reads low at high speed. The doc says <code>accG</code> is in global coordinates, so it may need rotating into the car's frame, or use the change in <code>localVelocity</code> instead. Samples with <code>tcinAction</code> set should be skipped, since traction control is cutting power.</li>
+    <li><b>A per-car table may beat learning here</b> The doc's model ids make a hand-filled table of shift rpms practical, because ACC's roster is fixed (no mod cars). It would drive the shift light directly, at the cost of maintaining it. Also check whether 0.85 × max rpm suits GT cars; it may be too early.</li>
+    <li><b>The game runs in menus too</b> Classic's <code>acs.exe</code> should only exist during a session, while ACC's executable covers the menus. So in ACC the executable says only "the game is open", and <code>status</code> has to say "driving".</li>
+    <li><b>The static page may go stale</b> The doc says it's set "when the instance starts and never changes until the instance is closed"; one Community crate says once per session. If the doc is literal, changing cars without restarting would leave the wrong <code>carModel</code> and <code>maxRpm</code>.</li>
+    <li><b>Neutral on every shift</b> One forum report says <code>gear</code> passes through 1 (N) between shifts. FH6 does this too, and the OLED logic already handles it.</li>
+    <li><b>Physics updates per rendered frame</b> <span class="tag doc">Doc</span> Not per sim step, so the rate follows the frame rate.</li>
+  </ul>
+  <p>Why not ACC's broadcasting API (UDP 9000, set up in <code>broadcasting.json</code>): it's built for leaderboards and spectating, tools poll it around every 250 ms, and it needs a config file. Shared memory has everything with no setup.</p>
+  <div class="head"><h3>Look for</h3><span class="count"></span></div>
+  <ul class="check" data-k="acc">
+    <li><label><input type="checkbox"><span>Offsets line up with the HUD. Any newer shared-memory doc, and <code>smVersion</code> in the running game.</span></label></li>
+    <li><label><input type="checkbox"><span>Gear encoding, including what's reported during a shift.</span></label></li>
+    <li><label><input type="checkbox"><span><code>status</code> in the main menu, garage, pause, replay and after quitting to the menu.</span></label></li>
+    <li><label><input type="checkbox"><span>Does <code>carModel</code> / <code>maxRpm</code> update after changing car in the same launch? Are they empty before a session loads?</span></label></li>
+    <li><label><input type="checkbox"><span><code>maxRpm</code> versus <code>currentMaxRpm</code> versus where the limiter bites, on a GT3 and a GT4.</span></label></li>
+    <li><label><input type="checkbox"><span>Clutch reads exactly 0 when out, with auto-clutch on.</span></label></li>
+    <li><label><input type="checkbox"><span>Whether <code>accG[2]</code> is really longitudinal to the car.</span></label></li>
+    <li><label><input type="checkbox"><span>Whether 0.85 × max rpm feels right on GT cars.</span></label></li>
+  </ul>
+</section>
+
+<section id="evo">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">6 · Assetto Corsa Evo · <span class="tag iface">shared memory</span></div>
+  <h2>The best data, on the least stable ground</h2>
+  <p class="lede">Same idea as classic, new segment names, and a different layout. Source: a developer document mirrored in the <code>kerb</code> crate. Don't reuse classic's offsets; the sources disagree with classic on packing, and Evo's sub-structs have fixed sizes.</p>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Telemetry</th><th>Evo field</th><th>Page</th><th>Notes</th></tr>
+    <tr><td>speed_mph</td><td><code>speedKmh</code></td><td>physics</td><td></td></tr>
+    <tr><td>rpm</td><td><code>rpms</code></td><td>physics</td><td></td></tr>
+    <tr><td>max_rpm</td><td><code>currentMaxRpm</code></td><td>physics</td><td>Documented as the rev-limiter ceiling, better than FH6's value</td></tr>
+    <tr><td>gear</td><td><code>gear</code></td><td>physics</td><td>0 = R, 1 = N, 2+ forward <span class="tag doc">Doc</span></td></tr>
+    <tr><td>race_on</td><td><code>status</code></td><td>graphics</td><td>Same four values as classic</td></tr>
+    <tr><td>car_id</td><td><code>car_model</code> (char[33])</td><td><b>graphics</b></td><td>Not on the static page. Encoding not stated</td></tr>
+    <tr><td>throttle</td><td><code>gas</code></td><td>physics</td><td></td></tr>
+    <tr><td>clutch</td><td><code>clutch</code></td><td>physics</td><td>0 = engaged, 1 = disengaged <span class="tag doc">Doc</span></td></tr>
+    <tr><td>drive_wheel_rad_s</td><td><code>wheelAngularSpeed[4]</code></td><td>physics</td><td>rad/s, FL/FR/RL/RR. No drivetrain field</td></tr>
+    <tr class="win"><td>power_w</td><td><code>current_torque</code> (Nm) × rpm × 2π/60, or <code>current_bhp</code></td><td>graphics</td><td>The torque form has finer resolution than integer bhp. <b>Evo can use the existing learner</b></td></tr>
+  </table></div>
+  <p>Extras: <code>max_gears</code> could suppress the upshift hint in top gear (FH6 can't report this, which is why the 2 s hint timeout exists). <code>engine_type</code> flags electric cars.</p>
+  <div class="callout warn">
+    <p><b>Stability: early access.</b> v0.6 (2026-04-15) reworked shared memory and broke at least one third-party tool. The doc's changelog marks breaking changes on 2026-03-31 and 2026-04-01. The latest build found was still v0.6 in August 2026.</p>
+    <p><b>Read <code>sm_version</code> and <code>ac_evo_version</code> from the static page and refuse unknown versions</b> rather than showing wrong needles. Take offsets from the current doc when this is built.</p>
+  </div>
+  <div class="head"><h3>Look for</h3><span class="count"></span></div>
+  <ul class="check" data-k="evo">
+    <li><label><input type="checkbox"><span>Current game version and any newer shared-memory doc.</span></label></li>
+    <li><label><input type="checkbox"><span><code>current_torque</code> / <code>current_bhp</code> at full throttle: smooth, and ≤ 0 at fuel cut? The learner depends on this.</span></label></li>
+    <li><label><input type="checkbox"><span>Graphics page updates per rendered frame, physics per sim step: does sampling power and rpm from different pages misalign them?</span></label></li>
+    <li><label><input type="checkbox"><span><code>car_model</code> text encoding.</span></label></li>
+    <li><label><input type="checkbox"><span><code>currentMaxRpm</code> when a car changes or the engine is damaged.</span></label></li>
+    <li><label><input type="checkbox"><span>Electric cars: what rpm and gear report.</span></label></li>
+  </ul>
+</section>
+
+<section id="dr2">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">7 · DiRT Rally 2.0 · <span class="tag iface">UDP</span></div>
+  <h2>Close to FH6, minus the state fields</h2>
+  <p class="lede">66 little-endian floats, 264 bytes <span class="tag com">Community</span> (no official spec found). Byte offset = index × 4.</p>
+  <p>Setup, in <code>Documents\My Games\DiRT Rally 2.0\hardwaresettings\hardware_settings_config.xml</code>:</p>
+  <pre><code>&lt;udp enabled="true" extradata="3" ip="127.0.0.1" port="20777" delay="1" /&gt;</code></pre>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Telemetry</th><th>Index</th><th>Notes</th></tr>
+    <tr><td>speed_mph</td><td>7</td><td>m/s</td></tr>
+    <tr><td>rpm</td><td>37</td><td><b>Raw × 10</b></td></tr>
+    <tr><td>max_rpm</td><td>63</td><td><b>Raw × 10</b></td></tr>
+    <tr><td>idle_rpm</td><td>64</td><td><b>Raw × 10</b></td></tr>
+    <tr><td>gear</td><td>33</td><td>Float. −1 = R, 0 = N, 1–10 forward. Round it</td></tr>
+    <tr><td>throttle</td><td>29</td><td>0..1</td></tr>
+    <tr><td>clutch</td><td>32</td><td>0..1, direction unverified</td></tr>
+    <tr><td>drive_wheel_rad_s</td><td>25–28</td><td>RL, RR, FL, FR. <b>m/s, not rad/s</b> (see below)</td></tr>
+    <tr class="gap"><td>race_on</td><td>0 (<code>runTime</code>)</td><td><b>No state field.</b> Infer it: see below</td></tr>
+    <tr class="gap"><td>car_id</td><td>None</td><td>Hash of max rpm, idle rpm and gear count (65)</td></tr>
+    <tr class="gap"><td>power_w</td><td>None</td><td></td></tr>
+  </table></div>
+  <p>Also available: <code>maxGears</code> (65), longitudinal G (35).</p>
+  <h3>What's different from FH6</h3>
+  <ul class="notes">
+    <li><b>No race state</b> One parser only checks <code>runTime &gt;= 0</code>. Treat <code>race_on</code> as "<code>runTime</code> is advancing", so a pause that keeps sending frozen packets idles the needles.</li>
+    <li><b>No car identity</b> Two cars with the same rpm limits and gear count would share a learned map.</li>
+    <li><b>Wheel speeds in m/s</b> The learner's ratios only need consistent units, but <code>_MIN_WHEEL_RAD_S = 10</code> would then mean about 22 mph rather than 7–8. Convert with a nominal radius or make the threshold per-source.</li>
+    <li><b>No power, on loose surfaces</b> Wheelspin makes an acceleration substitute noisy. Plan on the fallback shift light (0.85 × max rpm) and revisit only if it feels wrong.</li>
+    <li><b>Other tools rewrite the config</b> SimHub and Fanatec's app are reported to change the port in the XML. Only one app can bind a port; SimHub can forward UDP.</li>
+  </ul>
+  <div class="head"><h3>Look for</h3><span class="count"></span></div>
+  <ul class="check" data-k="dr2">
+    <li><label><input type="checkbox"><span>Real packet length with <code>extradata="3"</code>.</span></label></li>
+    <li><label><input type="checkbox"><span>What's sent in menus, pause, the stage-end screen and replays.</span></label></li>
+    <li><label><input type="checkbox"><span>Whether <code>runTime</code> freezes on pause.</span></label></li>
+    <li><label><input type="checkbox"><span>Gear value in reverse (see the <a href="#dr1">DiRT Rally conflict</a>) and whether it's ever fractional.</span></label></li>
+    <li><label><input type="checkbox"><span><code>maxRPM</code> versus the actual limiter and the game's own shift lights.</span></label></li>
+    <li><label><input type="checkbox"><span>What <code>delay</code> controls, and the real packet rate.</span></label></li>
+    <li><label><input type="checkbox"><span>Executable name, if packet length turns out not to be enough.</span></label></li>
+  </ul>
+</section>
+
+<section id="dr1">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">8 · DiRT Rally (2015) · <span class="tag iface">UDP</span></div>
+  <h2>Probably an earlier form of the same packet</h2>
+  <p class="lede">Same setup, under <code>Documents\My Games\DiRT Rally\hardwaresettings\</code>. The only field list found is a <span class="tag com">Community</span> forum post that marks parts as guesses. One parser project suggests the same code could cover DiRT Rally and DiRT 4, needing only extra executable names. Treat that as a hope until a capture confirms it.</p>
+  <div class="panel tbl"><table class="map">
+    <tr><th>Field</th><th>Index</th><th>Differs from DR 2.0?</th></tr>
+    <tr><td>Speed (m/s)</td><td>7</td><td>Same</td></tr>
+    <tr><td>Wheel speeds</td><td>25–28</td><td>Same</td></tr>
+    <tr><td>Throttle / clutch</td><td>29 / 32</td><td>Same</td></tr>
+    <tr class="gap"><td>Gear</td><td>33</td><td><b>Reported 10 = reverse</b>, versus −1 on DR 2.0</td></tr>
+    <tr><td>Engine rpm</td><td>37</td><td>Same (raw × 10)</td></tr>
+    <tr><td>Max rpm</td><td>63</td><td>Same (raw × 10)</td></tr>
+    <tr><td>Idle rpm, gear count</td><td>64, 65</td><td>Listed for DR 2.0 only; the post reports just 64 floats (256 bytes)</td></tr>
+  </table></div>
+  <div class="head"><h3>Look for: everything in <a href="#dr2">§7</a>, plus</h3><span class="count"></span></div>
+  <ul class="check" data-k="dr1">
+    <li><label><input type="checkbox"><span>Real packet length, and whether it reliably separates this game from DR 2.0.</span></label></li>
+    <li><label><input type="checkbox"><span>The reverse gear value.</span></label></li>
+    <li><label><input type="checkbox"><span>Longitudinal G: one user reported it reading zero.</span></label></li>
+    <li><label><input type="checkbox"><span>The executable name (not found in any source).</span></label></li>
+  </ul>
+</section>
+
+<section id="first">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">9 · Routine</div>
+  <h2>First session on any new game</h2>
+  <p class="lede">No replacement for the game sections above; this is the general routine, the same one FH6 went through.</p>
+  <ol class="steps">
+    <li><span>Record a short drive covering idle, every gear, reverse, neutral, a full-throttle pull to the limiter, a pause, a menu, a car change and quitting the game.</span></li>
+    <li><span>Compare speed, rpm and gear against the game's HUD.</span></li>
+    <li><span>Find where the limiter really sits versus the reported max rpm.</span></li>
+    <li><span>Test each state change on the cluster: pause idles it, return resumes it, quitting reaches NO SIGNAL.</span></li>
+    <li><span>Commit a small sample recording so later work doesn't need the game.</span></li>
+    <li><span>Move the facts confirmed here into a per-game packet doc, as <code>docs/fh6_packet.md</code> does for FH6.</span></li>
+  </ol>
+</section>
+
+<section id="open">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">10 · the owner's calls</div>
+  <h2>Open decisions</h2>
+  <div class="callout">
+    <ul>
+      <li>Which games actually get built, and in what order. The owner owns AC classic today and is interested in Evo. Ownership of ACC and the DiRT games is not recorded.</li>
+      <li>For ACC: accept the fallback shift light, try learning from acceleration, or keep a per-car shift table.</li>
+      <li>Whether the app should start at login.</li>
+      <li>Whether the OLED should show the game name briefly when it switches. Today the name appears only at boot.</li>
+      <li>Whether AC replays should drive the needles. The default above is no, live driving only.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="sources">
+  <a class="back" href="#top">↑ top</a>
+  <div class="step">Sources</div>
+  <h2>Where this came from</h2>
+  <div class="sources">
+    <div class="panel"><h3>Assetto Corsa</h3><ul>
+      <li><a href="https://docs.rs/crate/simetry/latest/source/src/assetto_corsa/shared_memory_data.rs">AC field layout (<code>simetry</code> crate)</a></li>
+      <li><a href="https://www.purebasic.fr/english/viewtopic.php?p=542071">AC C header with <code>pack(4)</code> and status values (forum post)</a></li>
+      <li><a href="https://docs.google.com/document/d/1KfkZiIluXZ6mMhLWfDX1qAGbvhGRC3ZUzjVIt5FQpp4/pub">AC UDP remote telemetry documentation</a></li>
+      <li><a href="https://www.overtake.gg/threads/possible-to-load-into-races-directly-without-launcher.207950/"><code>acs.exe</code> as the race process (OverTake thread)</a></li>
+      <li><a href="https://github.com/albertowd/live-telemetry-evo">Executable-based detection across AC titles (live-telemetry-evo)</a></li>
+    </ul></div>
+    <div class="panel"><h3>Assetto Corsa Competizione</h3><ul>
+      <li><a href="https://github.com/fenegroni/simdisplay/files/6255394/ACCSharedMemoryDocumentationV1.7.6.pdf">ACC Shared Memory v1.7.6 (Kunos PDF, hosted on GitHub)</a></li>
+      <li><a href="https://pkg.go.dev/github.com/Dekadee/accshm">Raw ACC struct order (<code>accshm</code>, Go)</a></li>
+      <li><a href="https://docs.rs/crate/acc_shared_memory_rs/latest/source/PHYSICS_MAP.md"><code>acc_shared_memory_rs</code> physics notes</a></li>
+      <li><a href="https://steamdb.info/depot/805551">ACC Steam depot listing, with the executable path</a></li>
+      <li><a href="https://docs.racelab.app/docs/first-steps/acc">Broadcasting API setup (RaceLab)</a></li>
+      <li><a href="https://github.com/LennysLounge/ACC-Race-Control/wiki">Broadcasting poll rate (ACC Race Control wiki)</a></li>
+    </ul></div>
+    <div class="panel"><h3>Assetto Corsa Evo</h3><ul>
+      <li><a href="https://docs.rs/crate/kerb/latest/source/docs/ACE_SharedFileOut_Documentation_v1.md">Evo shared memory documentation (mirrored in the <code>kerb</code> crate)</a></li>
+      <li><a href="https://docs.rs/crate/acevo-shared-memory/latest/source/README.md"><code>acevo-shared-memory</code> crate</a></li>
+      <li><a href="https://support.505games.com/support/solutions/articles/150000225211-assetto-corsa-evo-0-6-changelog-15-apr-2026">v0.6 changelog</a></li>
+      <li><a href="https://xsimulator.net/community/goto/post?id=261414">SimTools breakage after v0.6 (XSimulator forum)</a></li>
+    </ul></div>
+    <div class="panel"><h3>DiRT Rally / DiRT Rally 2.0</h3><ul>
+      <li><a href="https://raw.githubusercontent.com/Spacefreak18/simapi/master/include/dirt2data.h">DR 2.0 66-float layout (<code>simapi</code>, <code>dirt2data.h</code>)</a></li>
+      <li><a href="https://raw.githubusercontent.com/Spacefreak18/simapi/master/simapi/mapping/dirt2mapper.c">DR 2.0 field mapping (<code>simapi</code>, <code>dirt2mapper.c</code>)</a></li>
+      <li><a href="https://github.com/Spacefreak18/simapi/pull/19"><code>simapi</code> DR 2.0 pull request</a></li>
+      <li><a href="https://docs.rs/cm-telemetry/latest/src/cm_telemetry/dirt/rally2.rs.html">DR 2.0 parser (<code>cm-telemetry</code> crate)</a></li>
+      <li><a href="https://steamcommunity.com/app/310560/discussions/0/481115363869500839?l=english">DiRT Rally field list (Steam discussion)</a></li>
+      <li><a href="https://docs.simucube.com/TunerSoftware/games/DirtRally.html">Setup steps for both games (Simucube)</a></li>
+      <li><a href="https://www.xsimulator.net/community/posts/257950">SimHub rewriting the game's config (XSimulator forum)</a></li>
+    </ul></div>
+  </div>
+</section>
+
+<p class="foot">Checkmarks are saved in this browser only.</p>
+</div>
+
+<script>
+(function () {
+  var KEY = "future_games_checks", saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} }
+  document.querySelectorAll("ul.check").forEach(function (list) {
+    var boxes = list.querySelectorAll("input");
+    var count = list.previousElementSibling.querySelector(".count");
+    function draw() {
+      var n = 0;
+      boxes.forEach(function (b) { if (b.checked) n++; });
+      count.innerHTML = "<b>" + n + "</b> / " + boxes.length + " checked";
+    }
+    boxes.forEach(function (b, i) {
+      var k = list.dataset.k + i;
+      b.checked = !!saved[k];
+      b.addEventListener("change", function () { saved[k] = b.checked; save(); draw(); });
+    });
+    draw();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "gauge_core",
+  "version": "1.0.0",
+  "description": "Portable gauge logic (needle model, LED ring model, X27 stepper, serial protocol). No Arduino headers; also built on the host by tools/run_native_tests.py.",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}

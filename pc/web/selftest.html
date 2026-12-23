@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge Model Selftest</title>
+<!--
+  Replays tests/vectors/*.json (served at /vectors/) against gauge_model.js.
+  Needle angles and targets: tolerance 0.01 deg. LEDs and gear flash: exact.
+  Open via the app:  run.bat --mock --web, then http://localhost:8765/selftest.html
+  The result is also in <body data-result="pass|fail"> for headless checks.
+-->
+<style>
+  :root { --bg: #0f1113; --text: #e9ecef; --muted: #9aa3ad; --ok: #3ad46b; --bad: #ff5a4a; --line: #2a2e33; color-scheme: dark; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  #summary { font-size: 18px; font-weight: 600; margin: 8px 0 12px; }
+  .pass { color: var(--ok); } .fail { color: var(--bad); }
+  table { border-collapse: collapse; width: 100%; max-width: 900px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.n { font-variant-numeric: tabular-nums; text-align: right; }
+  pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted);
+        max-width: 900px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body data-result="running">
+<h1>Gauge model selftest</h1>
+<div id="summary">running…</div>
+<table id="files"><thead><tr><th>File</th><th>Cases</th><th class="n">Checks</th><th class="n">Failed</th></tr></thead><tbody></tbody></table>
+<h2 style="font-size:15px;margin:16px 0 4px">First mismatches</h2>
+<pre id="mismatches">none</pre>
+<script src="gauge_model.js"></script>
+<script>
+"use strict";
+const GM = window.GaugeModel;
+const ANGLE_TOL = 0.01;
+const MAX_REPORTED = 20;
+const mismatches = [];
+
+function note(msg) { if (mismatches.length < MAX_REPORTED) mismatches.push(msg); }
+
+function runNeedleCase(file, c) {
+  let checks = 0, failed = 0;
+  const gauge = c.config[c.gauge];
+  const needle = new GM.Needle(c.config, c.initial_angle || 0);
+  c.steps.forEach((s, k) => {
+    const dt = s.dt !== undefined ? s.dt : c.dt;
+    const target = GM.needleTarget(s.value, gauge, s.t !== undefined ? s.t : 0, c.config);
+    const angle = needle.step(target, dt);
+    checks += 2;
+    if (!(Math.abs(target - s.target) <= ANGLE_TOL)) {
+      failed++; note(`${file} / ${c.name} step ${k}: target ${target} expected ${s.target} (value ${s.value})`);
+    }
+    if (!(Math.abs(angle - s.angle) <= ANGLE_TOL)) {
+      failed++; note(`${file} / ${c.name} step ${k}: angle ${angle} expected ${s.angle} (value ${s.value}, dt ${dt})`);
+    }
+  });
+  return { checks, failed };
+}
+
+function runLedCase(file, c) {
+  let checks = 0, failed = 0;
+  c.steps.forEach((s, k) => {
+    const got = "boot_ms" in s ? GM.bootLedFrame(s.boot_ms, c.config.boot.anim_ms, c.config)
+                               : GM.ledFrame(s.rpm, s.max_rpm, s.signal, s.t, c.config, s.hint || 0);
+    checks++;
+    if (JSON.stringify(got) !== JSON.stringify(s.leds)) {
+      failed++;
+      const bad = s.leds.map((e, i) => (JSON.stringify(got[i]) === JSON.stringify(e) ? null : `#${i} got ${JSON.stringify(got[i])} want ${JSON.stringify(e)}`))
+                        .filter(Boolean).slice(0, 4).join("; ");
+      note(`${file} / ${c.name} step ${k}: t=${s.t} rpm=${s.rpm} max=${s.max_rpm} signal=${s.signal}: ${bad}`);
+    }
+  });
+  return { checks, failed };
+}
+
+function runGearFlashCase(file, c) {
+  let checks = 0, failed = 0;
+  const gf = new GM.GearFlash(c.config);
+  c.steps.forEach((s, k) => {
+    if (s.reset) gf.reset();
+    if (s.gear !== undefined) gf.update(s.gear, s.speed_mph, s.t_ms);
+    const got = gf.active(s.t_ms);
+    checks++;
+    if (got !== s.active) {
+      failed++;
+      note(`${file} / ${c.name} step ${k}: t_ms=${s.t_ms} gear=${s.gear} speed=${s.speed_mph}${s.reset ? " reset" : ""}: active ${got} expected ${s.active}`);
+    }
+  });
+  return { checks, failed };
+}
+
+function runTachScaleChecks(liveCfg) {
+  // The expected values below assume these parameters, so pin them: tuning config/gauge.json
+  // must not make the selftest report a model mismatch (the vector files are frozen the same way).
+  const cfg = JSON.parse(JSON.stringify(liveCfg));
+  cfg.tach_scaling = { threshold_rpm: 12500, high_rpm_factor: 0.5 };
+  cfg.redline = Object.assign({}, cfg.redline, { shift_flash_pct: 0.97, zone_start_offset_rpm: 0 });
+  // Index the frame by arc position below (shift LEDs = the last ones), as the Python tests do.
+  cfg.led_ring = Object.assign({}, cfg.led_ring, { first_led_index: 0 });
+  const cases = [[12500, 9000, 9000, 12500], [12501, 9000, 4500, 6250.5],
+                 [15000, 12000, 6000, 7500], [15000, 14250, 7125, 7500]];
+  let failed = 0, checks = 0;
+  cases.forEach(([maxRpm, rpm, wantRpm, wantMax]) => {
+    checks++;
+    const got = GM.displayTachValues(rpm, maxRpm, cfg);
+    if (got[0] !== wantRpm || got[1] !== wantMax) {
+      failed++;
+      note(`tach scaling max=${maxRpm}: got ${got}, expected ${wantRpm},${wantMax}`);
+    }
+  });
+  // The ring's reference is the shift rpm (14,000 here), half-scaled with the needle.
+  const shiftDisplay = GM.displayTachValues(GM.shiftRpmOrFallback(14000, 15000, cfg), 15000, cfg)[0];
+  const zones = GM.zones(shiftDisplay, cfg);
+  checks++;
+  if (zones[11] !== "red") {
+    failed++;
+    note(`tach scaling red zone: LED 11 was ${zones[11]}, expected red`);
+  }
+  const rpm = GM.displayTachValues(13700, 15000, cfg)[0];  // >= 0.97 * shift: fallback hint is up
+  const hint = GM.fallbackHint(rpm, shiftDisplay, cfg);
+  const frame = GM.ledFrame(rpm, shiftDisplay, true, 0, cfg, hint);
+  const litRed = GM.scale(GM.RED, Number(cfg.led_ring.lit_brightness));
+  checks++;
+  if (hint !== 1 || !frame.slice(Number(cfg.led_ring.arc_led_count)).every(color => JSON.stringify(color) === JSON.stringify(litRed))) {
+    failed++;
+    note("tach scaling shift threshold did not flash the shift LEDs red");
+  }
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>tach scaling</td><td>${cases.length + 2}</td><td class="n">${checks}</td>` +
+                 `<td class="n ${failed ? "fail" : "pass"}">${failed}</td>`;
+  document.querySelector("#files tbody").appendChild(tr);
+  return { checks, failed };
+}
+
+async function main() {
+  const tbody = document.querySelector("#files tbody");
+  let totalChecks = 0, totalFailed = 0, nFiles = 0;
+  const list = await (await fetch("/vectors/index.json", { cache: "no-store" })).json();
+  if (!Array.isArray(list) || list.length === 0) throw new Error("no vector files listed at /vectors/index.json");
+  const liveConfig = await (await fetch("/config.json", { cache: "no-store" })).json();
+  const scaleResult = runTachScaleChecks(liveConfig);
+  totalChecks += scaleResult.checks;
+  totalFailed += scaleResult.failed;
+  for (const name of list) {
+    const data = await (await fetch("/vectors/" + encodeURIComponent(name), { cache: "no-store" })).json();
+    let checks = 0, failed = 0;
+    for (const c of data.cases) {
+      const r = data.kind === "needle" ? runNeedleCase(name, c)
+              : data.kind === "leds" ? runLedCase(name, c)
+              : data.kind === "gear_flash" ? runGearFlashCase(name, c)
+              : (() => { throw new Error(`${name}: unknown kind ${data.kind}`); })();
+      checks += r.checks; failed += r.failed;
+    }
+    nFiles++; totalChecks += checks; totalFailed += failed;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${name}</td><td>${data.cases.length} (${data.kind})</td><td class="n">${checks}</td>` +
+                   `<td class="n ${failed ? "fail" : "pass"}">${failed}</td>`;
+    tbody.appendChild(tr);
+  }
+  const ok = totalFailed === 0 && totalChecks > 0;
+  const sum = document.getElementById("summary");
+  sum.className = ok ? "pass" : "fail";
+  sum.textContent = `${ok ? "PASS" : "FAIL"}: ${totalChecks - totalFailed} / ${totalChecks} checks passed in ${nFiles} files`;
+  document.getElementById("mismatches").textContent = mismatches.length ? mismatches.join("\n") : "none";
+  document.body.dataset.result = ok ? "pass" : "fail";
+  document.title = (ok ? "PASS" : "FAIL") + " · Gauge Model Selftest";
+}
+
+main().catch(e => {
+  const sum = document.getElementById("summary");
+  sum.className = "fail";
+  sum.textContent = "ERROR: " + e.message;
+  document.body.dataset.result = "error";
+});
+</script>
+</body>
+</html>

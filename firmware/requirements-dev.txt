@@ -1,0 +1,5 @@
+# Dev-only tools for building and testing the firmware on the dev PC.
+# Not needed on the gaming PC (and not in pc/requirements.txt).
+#   .venv\Scripts\pip install -r firmware\requirements-dev.txt
+platformio==6.2.0   # pio: builds and flashes the Pico firmware
+ziglang==0.16.0     # host C++ compiler (Zig's clang) for tools/run_native_tests.py

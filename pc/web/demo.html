@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge cluster demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; overflow: hidden;
+    font: 15px/1.4 system-ui, "Segoe UI", sans-serif; }
+  body.idle { cursor: none; }
+  iframe { pointer-events: none; }  /* keys and clicks stay with the player */
+  #video, #gauges-full { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  #video { object-fit: contain; }
+  #gauges-small { position: fixed; right: 16px; bottom: 64px; width: 34vw; height: 13vw; min-width: 320px;
+    min-height: 122px; border: 1px solid #333; border-radius: 8px; background: #0b0c0d; }
+  .hidden { display: none !important; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px 12px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85) 35%); transition: opacity .3s; }
+  body.idle #bar, body.idle #top { opacity: 0; }
+  #seek { height: 6px; background: #333; border-radius: 3px; cursor: pointer; margin-bottom: 8px; position: relative; }
+  #seek-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #e03a2f; border-radius: 3px; }
+  #row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  #row b { color: #fff; font-weight: 600; }
+  select, button { background: #1b1d20; color: #ddd; border: 1px solid #444; border-radius: 4px;
+    font: inherit; padding: 2px 6px; }
+  .ok { color: #6c6; } .bad { color: #e66; } .dim { color: #888; }
+  #top { position: fixed; top: 0; right: 0; padding: 10px 16px; transition: opacity .3s; text-align: right; }
+  #start, #help { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.7); }
+  #start div { font-size: 28px; color: #fff; text-align: center; }
+  #start small { display: block; font-size: 16px; color: #aaa; margin-top: 8px; }
+  #help table { background: #15171a; border: 1px solid #333; border-radius: 8px; padding: 14px 20px; }
+  #help td { padding: 3px 14px 3px 0; }
+  #help td:first-child { color: #fff; font-weight: 600; white-space: nowrap; }
+  #toast { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); padding: 10px 18px;
+    background: rgba(20,20,20,.9); border-radius: 6px; font-size: 20px; color: #fff; opacity: 0;
+    transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<video id="video" playsinline preload="auto"></video>
+<iframe id="gauges-full" class="hidden" title="Gauge view" src="about:blank"></iframe>
+<iframe id="gauges-small" class="hidden" title="Gauge view" src="about:blank"></iframe>
+
+<div id="top"><span id="pico" class="dim">Pico: …</span></div>
+<div id="bar">
+  <div id="seek"><div id="seek-fill"></div></div>
+  <div id="row">
+    <select id="clips" aria-label="Clip"></select>
+    <span id="time">0:00 / 0:00</span>
+    <span id="mode"></span>
+    <span id="sync"></span>
+    <span class="dim">H = keys</span>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="start"><div>Click or press Space to start<small id="start-note">loading clips…</small></div></div>
+<div id="help" class="hidden"><table>
+  <tr><td>Space</td><td>play / pause</td></tr>
+  <tr><td>← →</td><td>back / forward 5 s</td></tr>
+  <tr><td>N P</td><td>next / previous clip</td></tr>
+  <tr><td>L</td><td>after a clip: play the next one / loop this one / stop</td></tr>
+  <tr><td>[ ]</td><td>sync: needles later / earlier by 0.02 s (Shift: 0.1 s); saved per clip</td></tr>
+  <tr><td>G</td><td>on-screen gauges on / off (video clips)</td></tr>
+  <tr><td>F</td><td>full screen</td></tr>
+  <tr><td>M</td><td>mute</td></tr>
+  <tr><td>H</td><td>this help</td></tr>
+</table></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $("video"), full = $("gauges-full"), small = $("gauges-small");
+  var MODES = ["all", "one", "stop"];
+  var MODE_TEXT = { all: "then: next clip", one: "then: loop this clip", stop: "then: stop" };
+  var clips = [], cur = -1, started = false, showSmall = false;
+  var mode = localStorage.getItem("demo.mode") || "all";
+  // Clips without a video run on this clock instead (recording time, seconds).
+  var virt = { t: 0, playing: false, at: 0 };
+  var ws = null;
+
+  /* ------------------------------------------------------------------ clock */
+  function clip() { return clips[cur]; }
+  function hasVideo() { return clip() && clip().video; }
+  function now() {
+    if (hasVideo()) return video.currentTime || 0;
+    return virt.playing ? virt.t + (performance.now() - virt.at) / 1000 : virt.t;
+  }
+  function playing() { return hasVideo() ? !video.paused && !video.ended : virt.playing; }
+  function duration() {
+    if (hasVideo()) return isFinite(video.duration) ? video.duration : 0;
+    return clip() && clip().duration_s || 0;
+  }
+  function sendClock() {
+    if (!clip() || !ws || ws.readyState !== 1) return;
+    ws.send(JSON.stringify({ type: "clock", clip: clip().name, t: now(), playing: playing(),
+      rate: hasVideo() ? video.playbackRate : 1 }));
+  }
+  function play() {
+    if (hasVideo()) { video.play().catch(function () {}); }
+    else if (!virt.playing) { virt.at = performance.now(); virt.playing = true; }
+    sendClock();
+  }
+  function pause() {
+    if (hasVideo()) video.pause();
+    else if (virt.playing) { virt.t = now(); virt.playing = false; }
+    sendClock();
+  }
+  function seek(t) {
+    var d = duration();
+    t = Math.max(0, d ? Math.min(t, d - 0.05) : t);
+    if (hasVideo()) video.currentTime = t;
+    else { virt.t = t; virt.at = performance.now(); }
+    sendClock();
+  }
+
+  /* ------------------------------------------------------------------ clips */
+  function select(i, autoplay) {
+    if (!clips.length) return;
+    cur = (i + clips.length) % clips.length;
+    var c = clip();
+    $("clips").value = c.name;
+    location.hash = encodeURIComponent(c.name);
+    virt = { t: 0, playing: false, at: 0 };
+    if (c.video) {
+      full.classList.add("hidden");
+      video.classList.remove("hidden");
+      video.src = "/demo/video/" + encodeURIComponent(c.name);
+      setGauges(showSmall);
+    } else {
+      video.removeAttribute("src"); video.load();
+      video.classList.add("hidden");
+      small.classList.add("hidden");
+      full.classList.remove("hidden");
+      if (full.src.indexOf("/?embed") < 0) full.src = "/?embed";
+    }
+    renderSync();
+    sendClock();  // also asks the app to load the recording
+    if (autoplay) play();
+  }
+  function ended() {
+    if (mode === "one") { seek(0); play(); }
+    else if (mode === "all") select(cur + 1, true);
+    else pause();
+  }
+  // A recording the app can't read has no length, so it would never end: move on, or stop if
+  // the mode says so or nothing else is playable.
+  function skipBroken() {
+    pause();
+    if (mode !== "all") return;
+    for (var n = 1; n < clips.length; n++) {
+      var c = clips[(cur + n) % clips.length];
+      if (c.video || !c.error) { select(cur + n, true); return; }
+    }
+  }
+  function loadClips() {
+    return fetch("/demo/clips.json").then(function (r) { return r.json(); }).then(function (list) {
+      var keep = clip() && clip().name;
+      clips = list;
+      var sel = $("clips");
+      sel.innerHTML = "";
+      list.forEach(function (c) {
+        var o = document.createElement("option");
+        o.value = c.name;
+        o.textContent = c.name + (c.video ? "" : "  (no video)") + (c.error ? "  (can't read)" : "");
+        sel.appendChild(o);
+      });
+      var want = keep || decodeURIComponent(location.hash.slice(1));
+      var i = list.findIndex(function (c) { return c.name === want; });
+      return i;
+    });
+  }
+
+  /* ------------------------------------------------------------------ UI */
+  function fmt(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
+  function renderSync() {
+    var c = clip();
+    $("sync").textContent = c && c.video
+      ? "sync: needles " + Math.abs(c.nudge_s).toFixed(2) + " s " + (c.nudge_s >= 0 ? "ahead" : "behind") : "";
+    $("mode").textContent = MODE_TEXT[mode];
+  }
+  var toastTimer = 0;
+  function toast(text) {
+    var el = $("toast"); el.textContent = text; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1200);
+  }
+  function setGauges(on) {
+    showSmall = on;
+    small.classList.toggle("hidden", !(on && hasVideo()));
+    if (on && small.src.indexOf("/?embed") < 0) small.src = "/?embed";
+  }
+  function nudge(d) {
+    var c = clip();
+    if (!c || !c.video) { toast("sync only applies to clips with video"); return; }
+    c.nudge_s = Math.round((c.nudge_s + d) * 1000) / 1000;
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "nudge", clip: c.name, nudge_s: c.nudge_s }));
+    renderSync();
+    toast($("sync").textContent);
+  }
+  var idleTimer = 0;
+  function wake() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { if (playing()) document.body.classList.add("idle"); }, 2500);
+  }
+  function start() {
+    if (started) return;
+    started = true;
+    $("start").classList.add("hidden");
+    play();
+  }
+
+  document.addEventListener("mousemove", wake);
+  $("start").addEventListener("click", start);
+  $("help").addEventListener("click", function () { $("help").classList.add("hidden"); });
+  $("clips").addEventListener("change", function (e) {
+    var i = clips.findIndex(function (c) { return c.name === e.target.value; });
+    select(i, started); e.target.blur();
+  });
+  $("seek").addEventListener("click", function (e) {
+    var r = this.getBoundingClientRect();
+    seek((e.clientX - r.left) / r.width * duration());
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "SELECT") return;
+    var k = e.key, used = true;
+    wake();
+    if (!started && (k === " " || k === "Enter")) { start(); e.preventDefault(); return; }
+    if (k === " " || k === "k") { playing() ? pause() : play(); }
+    else if (k === "ArrowLeft") seek(now() - 5);
+    else if (k === "ArrowRight") seek(now() + 5);
+    else if (k === "n" || k === "N") select(cur + 1, started);
+    else if (k === "p" || k === "P") select(cur - 1, started);
+    else if (k === "l" || k === "L") {
+      mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+      localStorage.setItem("demo.mode", mode); renderSync(); toast(MODE_TEXT[mode]);
+    }
+    else if (k === "[" || k === "{") nudge(e.shiftKey ? -0.1 : -0.02);
+    else if (k === "]" || k === "}") nudge(e.shiftKey ? 0.1 : 0.02);
+    else if (k === "g" || k === "G") setGauges(!showSmall);
+    else if (k === "m" || k === "M") { video.muted = !video.muted; toast(video.muted ? "muted" : "sound on"); }
+    else if (k === "f" || k === "F") {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    }
+    else if (k === "h" || k === "H" || k === "?") $("help").classList.toggle("hidden");
+    else if (k === "Escape") $("help").classList.add("hidden");
+    else used = false;
+    if (used) e.preventDefault();
+  });
+  ["play", "pause", "seeked", "ratechange", "loadedmetadata"].forEach(function (ev) {
+    video.addEventListener(ev, sendClock);
+  });
+  video.addEventListener("ended", function () { sendClock(); ended(); });
+  video.addEventListener("error", function () { if (clip() && clip().video) toast("this video won't play here (needs H.264 MP4)"); });
+
+  /* ------------------------------------------------------------------ app connection */
+  function connect() {
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+    ws.onopen = sendClock;
+    ws.onclose = function () { setTimeout(connect, 1000); };
+  }
+  setInterval(function () {
+    sendClock();
+    var d = duration(), t = now();
+    if (!hasVideo() && virt.playing && d && t >= d) { virt.t = d; virt.playing = false; ended(); }
+    else if (!hasVideo() && virt.playing && clip().error) skipBroken();
+    $("time").textContent = fmt(t) + " / " + fmt(d);
+    $("seek-fill").style.width = (d ? Math.min(100, t / d * 100) : 0) + "%";
+  }, 250);
+  function pollStatus() {
+    fetch("/demo/status.json").then(function (r) { return r.json(); }).then(function (s) {
+      var el = $("pico");
+      if (!s.serial) { el.textContent = "Pico: not in use (start with demo.bat)"; el.className = "dim"; }
+      else if (s.pico) { el.textContent = "Pico: " + s.pico; el.className = "ok"; }
+      else { el.textContent = "Pico: not found, plug it in"; el.className = "bad"; }
+      if (s.loading.length) { el.textContent += "  ·  loading " + s.loading.join(", "); }
+      // Durations of clips without video arrive once the app has read the recording.
+      if (clip() && !clip().video && !clip().duration_s && !clip().error && !s.loading.length) refreshDurations();
+    }).catch(function () {
+      $("pico").textContent = "app not running"; $("pico").className = "bad";
+    });
+  }
+  function refreshDurations() {
+    fetch("/demo/clips.json").then(function (r) { return r.json(); }).then(function (list) {
+      list.forEach(function (n) {
+        var c = clips.find(function (c) { return c.name === n.name; });
+        if (c) { c.duration_s = n.duration_s; c.error = n.error; }
+      });
+      if (clip() && clip().error) toast("can't read " + clip().name + ": " + clip().error);
+    });
+  }
+  setInterval(pollStatus, 1500);
+
+  loadClips().then(function (i) {
+    if (!clips.length) {
+      $("start-note").textContent = "no clips found: put name.fh6rec + name.mp4 in the demo folder";
+      return;
+    }
+    $("start-note").textContent = clips.length + " clips, " +
+      clips.filter(function (c) { return c.video; }).length + " with video";
+    connect();
+    select(i < 0 ? 0 : i, false);
+    pollStatus();
+    wake();
+  }).catch(function () { $("start-note").textContent = "can't reach the app: is demo.bat running?"; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+# Sim Gauge Cluster
+
+A physical analog gauge cluster for your desk: two real needles (speed and rpm), an LED ring that shows each car's redline and flashes when to shift, and a small screen with the gear, speed and shift points. It plugs into a Windows PC over USB and follows live **Forza Horizon 6** telemetry. There's also a browser version of the gauges for a phone, which needs no hardware.
+
+It's a personal prototype, shared for hobbyists: one has been built, by a first-time solderer, and it works. It is not affiliated with or endorsed by Forza, Xbox, or any car maker.
+
+## Build your own
+
+1. **Try it with no hardware.** Do the Setup below, then `run.bat --mock --web`. `samples\cluster_demo.html` shows the finished front, animated, with nothing installed.
+2. **Buy the parts:** [docs/shopping_list.md](docs/shopping_list.md). The core is a Raspberry Pi Pico 2, two X27.168 gauge motors, two TB6612FNG driver boards, a 24-LED WS2812B ring and a 1.3" SH1106 OLED.
+3. **Flash the Pico:** [firmware/README.md](firmware/README.md).
+4. **Wire it and test one part at a time:** [docs/wiring.md](docs/wiring.md), with diagrams in `docs/wiring_diagrams.html` and a multimeter check before each power-up. Never connect a motor straight to a Pico pin.
+5. **Print the enclosure:** STEP files are in `cad/out/`. The original is all ABS with a 0.2 mm nozzle, scaled in the slicer to 99.46% in X and Y for one spool's shrinkage, so measure your own. The two-colour faceplate file is too big for the repo: `cad/face.py` makes it in about a minute (`cad/requirements.txt`, Python 3.13). Dimensions and reasons: [docs/enclosure.md](docs/enclosure.md).
+6. **Turn on telemetry in FH6:** Settings > HUD and Gameplay > Data Out = On, IP `127.0.0.1`, port `5610`. Then double-click `run.bat`.
+
+Known rough edge: the LED ring's wires have to pass through the ring retainer, which makes assembly awkward and can pull a connector loose. Check the ring before closing the box.
+
+Some comments and documents mention "the owner": that's the person who built the first one. Car makers' logos and the car-name list aren't included. Without them the screen leaves the logo space empty, and you can type a car's name on the gear map page. To add your own logos, put 1-bit `.pbm` files up to 44 x 44 px in `config/logos/` (names in `pc/car_makes.py`).
+
+## Setup (Windows 11, each PC once)
+
+1. Get the code: `git clone <repo url>`. Later, run `git pull` to update.
+2. Double-click `setup.bat`. It installs Python if it's missing, creates `.venv`, and installs dependencies. Re-run it after a `git pull` that changes `pc/requirements.txt`.
+
+## Running
+
+```
+run.bat --mock --print                                        # synthetic 0-200 mph drive, no game needed
+run.bat --replay pc\recordings\synthetic_0-200.fh6rec --print   # replay a recording (add --loop, --replay-speed 2)
+run.bat --print                                               # live FH6 (Data Out -> 127.0.0.1:5610)
+run.bat --print --raw                                         # also show raw gear byte (first live session)
+run.bat --print --record pc\recordings\my_drive.fh6rec         # save a drive for replay later
+run.bat --help                                                # all options
+```
+
+Press Ctrl+C to stop.
+
+### Browser / phone gauges
+
+```
+run.bat --mock --web        # then open the printed URL on your phone (same Wi-Fi) or http://localhost:8765/
+run.bat --web               # live FH6 (add --print for the console readout too)
+```
+
+- If the phone can't connect, allow Python on **Private** networks when Windows Firewall asks (or run the `netsh` command the app prints).
+- **Review samples on the phone:** while `run.bat --mock --web` is running, open the `samples:` URL it prints (e.g. `http://192.168.1.50:8765/samples/`) and tap a file.
+- Tune the feel by editing `config/gauge.json` and reloading the page; there's no restart needed.
+- `samples\gauge_demo.html` runs the same view with a built-in simulated drive, with no app at all. Rebuild it after changing `pc/web/` or the config: `.venv\Scripts\python.exe tools\build_demo.py`.
+- **Gear map:** `http://<PC address>:8765/map.html` (the app prints the URL) shows the learned gear lines for the current car, a live dot, and where the learner wants you. No game handy: `run.bat --replay pc\recordings\sample_downshift_2026-11-01.fh6rec --loop --web`. Tap the car name at the bottom to set or correct it. Details: `docs/gauge_model.md` §3h.
+- `samples\gear_map_demo.html` runs the gear map page with no app at all, playing the committed recordings through the real learner. Rebuild it after changing `pc/web/map.*` or `pc/shift_point.py`: `.venv\Scripts\python.exe tools\build_gear_map_sample.py`.
+- `http://localhost:8765/selftest.html` checks the browser gauge math against the shared test vectors.
+
+### Pico (USB serial)
+
+**Everyday use: double-click `run.bat`** in the repo folder. With no arguments it runs `--serial --web` (FH6 → Pico and the phone pages) and keeps its window open if it stops, so an error stays readable.
+
+```
+run.bat --serial --print                  # live FH6 -> Pico (found by USB vendor ID 0x2E8A)
+run.bat --replay pc\recordings\sample_2026-11-01.fh6rec --serial --web   # replay -> Pico and phone together
+run.bat --mock --serial --serial-port COM5 --verbose   # pick the port; echo every # line from the Pico
+.venv\Scripts\python.exe tools\serial_monitor.py      # talk to the Pico by hand (see the file header)
+```
+
+- The app waits for the Pico if it isn't plugged in yet, and reconnects if it's unplugged.
+- Only one program can open the port: close `serial_monitor.py` before `run.bat --serial`.
+- No frames are sent while FH6 says the race is off (menus, pause), so the Pico shows NO SIGNAL after 1 s.
+
+### Demo player (laptop, no game)
+
+**Double-click `demo.bat`**: recorded FH6 footage plays in the browser and the cluster follows it. Clips are recorded on the gaming PC with `record_clip.bat` (FH6 telemetry plus an OBS screen recording, in step). Setup, keys and troubleshooting: [docs/demo.md](docs/demo.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `config/gauge.json` | Single source for gauge constants (sweep angles, lag, red zone, ports). Shared by PC app, browser view, and firmware. |
+| `pc/` | Python companion app |
+| `firmware/` | Pico firmware (PlatformIO) |
+| `docs/` | Protocol, wiring, FH6 packet layout, enclosure |
+| `samples/` | Demos and previews (open the HTML files in a browser) |
+| `tools/` | Generators and dev helpers |
+
+## Serial protocol
+
+See [docs/protocol.md](docs/protocol.md).
+
+## License
+
+- **Code and documentation:** [MIT](LICENSE).
+- **Enclosure design** (everything in `cad/`, and the dial artwork in `samples/faceplate/`): [CC BY-NC 4.0](cad/LICENSE.md). Print it, change it and share it with credit, but not commercially.
+- **Fonts** in `tools/faceplate_fonts/` keep their own SIL Open Font License, included beside them.

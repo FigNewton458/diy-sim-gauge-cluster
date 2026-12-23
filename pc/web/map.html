@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Gear Map</title>
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<main id="page">
+  <header id="readout">
+    <span id="live" aria-live="off"></span>
+    <span id="wants"></span>
+    <button id="fullscreen" type="button" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button>
+  </header>
+  <div id="chart"></div>
+  <div id="status"></div>
+  <button id="banner" type="button" title="Tap to name this car">
+    <span id="car-name"></span>
+    <span id="car-class"></span>
+  </button>
+</main>
+<dialog id="editor">
+  <form method="dialog">
+    <label for="name-input" id="name-label">Car name</label>
+    <input id="name-input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+    <p id="name-error" role="alert"></p>
+    <div class="actions">
+      <button id="name-cancel" type="button">Cancel</button>
+      <button id="name-save" type="submit" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+<script src="map.js"></script>
+</body>
+</html>

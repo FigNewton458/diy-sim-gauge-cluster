@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge Style Picker</title>
+<!--
+  samples/gauge_styles.html — Milestone 1 review sample.
+
+  Self-contained (no network). Shows three faceplate styles animating the same
+  simulated 0 -> 200 mph run. Drawing code is organised so it can be lifted into
+  pc/web/ later:
+    - CFG            : inline copy of config/gauge.json values (keep in sync!)
+    - buildTimeline  : the simulated drive (precomputed at fixed dt)
+    - NeedleModel    : first-order lag -> slew clamp (-> optional step-rate clamp)
+    - ledStates      : rpm -> 24 LED states (shared by every style)
+    - STYLES[]       : per-style SVG builders (face, ticks, needle, LEDs)
+    - gaugeSVG       : generic dial builder that calls the style hooks
+-->
+<style>
+  :root {
+    --bg: #15171a; --panel: #1e2125; --panel2: #262a2f; --text: #e9ecef; --muted: #9aa3ad;
+    --accent: #ff7a2f; --line: #33383e;
+    --size: 230px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) { --bg: #eceef1; --panel: #ffffff; --panel2: #f3f4f6; --text: #16191d; --muted: #5b6470; --line: #d6dae0; }
+  }
+  :root[data-theme="dark"] { --bg: #15171a; --panel: #1e2125; --panel2: #262a2f; --text: #e9ecef; --muted: #9aa3ad; --line: #33383e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { padding: 18px 16px 6px; max-width: 1900px; margin: 0 auto; }
+  header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .2px; }
+  header p { margin: 0; color: var(--muted); max-width: 900px; }
+  header strong { color: var(--text); }
+
+  /* ---------- controls ---------- */
+  .controls { max-width: 1900px; margin: 12px auto; padding: 12px 16px; display: grid; gap: 10px 22px;
+              grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: end;
+              background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+              position: sticky; top: 0; z-index: 5; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+  .ctl label b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+  .ctl.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select { font: inherit; font-size: 14px; color: var(--text); background: var(--panel2);
+                   border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  .ctl label.chk { font-size: 13px; color: var(--muted); display: flex; justify-content: flex-start; gap: 6px; align-items: center; margin: 2px 0; }
+  html, body { overflow-x: hidden; }
+  .readout { max-width: 1900px; margin: 0 auto; padding: 0 16px 6px; display: flex; flex-wrap: wrap; gap: 4px 18px;
+             font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); }
+  .readout b { color: var(--text); font-weight: 600; }
+
+  /* ---------- style panels ---------- */
+  .styles { max-width: 1900px; margin: 0 auto; padding: 8px 16px 16px; display: grid; gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--size) * 2.55)), 1fr)); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 14px; min-width: 0; }
+  .panel h2 { margin: 0; font-size: 17px; }
+  .panel h2 span { color: var(--accent); font-weight: 600; margin-right: 6px; }
+  .panel p { margin: 2px 0 10px; color: var(--muted); font-size: 13px; }
+  /* The "desk" behind each cluster is dark in every theme: these are physical faceplates. */
+  .cluster { display: flex; align-items: center; justify-content: center; gap: 2%;
+             background: #0b0c0d; border-radius: 8px; padding: 10px 6px; }
+  .cluster.heritage { background: #2a2420; }
+  .cluster .g { flex: 0 1 var(--size); min-width: 0; }
+  .cluster .g svg { display: block; width: 100%; height: auto; }
+  .cluster .scr { flex: 0 1 calc(var(--size) * 0.46); min-width: 0; }
+  .cluster .scr svg { display: block; width: 100%; height: auto; border-radius: 3px; }
+  .scr.classic svg { outline: 2px solid #3b3e43; }
+  .scr.motorsport svg { outline: 3px solid #e10600; }
+  .scr.heritage svg { outline: 3px solid #b08d57; }
+  .scr .cap { text-align: center; font-size: 10px; color: #8a929b; margin-top: 4px; }
+
+  .notes { max-width: 1900px; margin: 0 auto; padding: 0 16px 30px; color: var(--muted); font-size: 13px; }
+  .notes h3 { color: var(--text); font-size: 15px; margin: 10px 0 4px; }
+  .notes ul { margin: 4px 0; padding-left: 20px; }
+  .notes li { margin: 3px 0; max-width: 1000px; }
+  .notes code { font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gauge styles: pick one</h1>
+  <p><strong>Pick a style, and note your preferred sweep angle.</strong> All three play the same simulated
+     drive (idle, launch, shifts up to 200 mph, braking, then a short loss of signal) using the needle-lag
+     and LED-ring rules the firmware will use. Use the sliders to settle the faceplate proportions before you print.</p>
+</header>
+
+<div class="controls" id="controls">
+  <div class="ctl">
+    <label>Sweep angle <b id="v-sweep">270°</b></label>
+    <input id="sweep" type="range" min="180" max="315" step="5" value="270">
+  </div>
+  <div class="ctl">
+    <label>Face size <b id="v-size">230 px</b></label>
+    <input id="size" type="range" min="120" max="420" step="10" value="230">
+  </div>
+  <div class="ctl">
+    <label>Needle lag τ <b id="v-tau">0.08 s</b></label>
+    <input id="tau" type="range" min="0" max="0.5" step="0.01" value="0.08">
+  </div>
+  <div class="ctl">
+    <label>Max slew <b id="v-slew">600 °/s</b></label>
+    <input id="slew" type="range" min="50" max="2000" step="25" value="600">
+  </div>
+  <div class="ctl row">
+    <button id="play" type="button">Pause</button>
+    <select id="speed" aria-label="Playback speed">
+      <option value="0.25">0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+    </select>
+    <button id="restart" type="button">Restart</button>
+  </div>
+  <div class="ctl">
+    <label class="chk"><input id="steplim" type="checkbox"> Apply motor step-rate limit (<span id="v-steplim"></span>)</label>
+    <label class="chk"><input id="ledalign" type="checkbox"> Map LEDs by dial angle (instead of evenly over 0–12k)</label>
+  </div>
+</div>
+
+<div class="readout" id="readout"></div>
+
+<main class="styles" id="styles"></main>
+
+<section class="notes">
+  <h3>What you're looking at</h3>
+  <ul>
+    <li><b>Simulated car:</b> redline (max rpm) 8500, idle 900, 6 gears. It upshifts at 8200 rpm, reaches 200 mph, holds for 1 s,
+        brakes at 40 mph/s, then sits in neutral. For the last second the signal drops out, so the needles fall to zero
+        and the screen shows NO SIGNAL, just as the firmware does after 1 s with no data.</li>
+    <li><b>Red zone</b> starts at max rpm − 300 = 8200 rpm (<code>zone_start_offset_rpm</code>). In the real cluster the red zone
+        on the faceplate is fixed, but the <b>LED</b> red zone moves with each car. The painted red band here stands for this one car.</li>
+    <li><b>LED ring (default I chose, not final):</b> 18 of the 24 LEDs cover the tach arc (<code>arc_led_count</code>); the 6 at the bottom stay off.
+        With rpm they light in sequence: green below 60% of the red-zone start, yellow up to the red zone, then red. Red-zone LEDs glow dim red even when unlit,
+        so you can see the redline for each car. At ≥ 95% of max rpm the whole arc flashes red at 8 Hz as the shift light.</li>
+    <li><b>Ring geometry:</b> a 24-LED ring has a fixed 15° pitch, so 18 LEDs always span 255° (centre to centre). At a <b>270°</b> sweep each LED
+        sits exactly in the middle of its 1/18 slice of the dial (the "evenly" and "by dial angle" mappings come out identical). At any other sweep
+        the LEDs drift out of line with the numerals; try 220° with the checkbox on and off to see it.</li>
+    <li><b>Needle lag:</b> each frame, the needle moves toward the target by a first-order filter (τ), and that move is capped at the max slew rate.
+        The optional step-rate limit adds the motor cap from <code>config/gauge.json</code> (600 steps/s ÷ 3 steps/° = 200 °/s, from the
+        <i>unverified</i> 945 steps / 315°). If that figure holds on the real X27, it is the tightest limit, and the tach will visibly trail fast rpm drops at each shift.</li>
+    <li><b>Screen:</b> drawn at the 128×64 aspect ratio of the OLED. The real OLED is single-colour; the frame colour is only styling.</li>
+    <li>This page tests looks and feel only. It says nothing about motor torque, missed steps, or the L293D voltage drop.</li>
+  </ul>
+</section>
+
+<script>
+"use strict";
+
+/* =====================================================================
+ * CONFIG — inline copy of the relevant values in config/gauge.json.
+ * Source of truth is config/gauge.json; if you change it, change this too.
+ * (The real web view fetches /config.json instead.)
+ * ===================================================================== */
+const CFG = {
+  speedo: { min_value: 0, max_value: 200,   sweep_deg: 270, major_tick_every: 20,   minor_ticks_per_major: 4, label_every: 20 },
+  tach:   { min_value: 0, max_value: 12000, sweep_deg: 270, major_tick_every: 1000, minor_ticks_per_major: 4, label_every: 1000, label_divisor: 1000 },
+  needle: { lag_tau_s: 0.08, max_slew_deg_per_s: 600, max_step_rate_hz: 600 },
+  motor:  { total_steps: 945, total_travel_deg: 315 },
+  redline:{ zone_start_offset_rpm: -300, shift_flash_pct: 0.95, shift_flash_hz: 8 },
+  led_ring:{ count: 24, first_led_index: 0, arc_led_count: 18, brightness: 32 },
+};
+
+/* Simulated car (not from config; sample only). */
+const CAR = { max_rpm: 8500, idle_rpm: 900, ratios: [5.0, 8.0, 11.0, 14.5, 19.0, 24.5] }; // mph per 1000 rpm
+const UPSHIFT_RPM = 8200, SHIFT_TIME = 0.25, DOWNSHIFT_RPM = 3000, BRAKE_MPH_S = 40;
+
+/* Live-tunable parameters (sliders). */
+const P = {
+  sweep: CFG.speedo.sweep_deg,
+  tau: CFG.needle.lag_tau_s,
+  slew: CFG.needle.max_slew_deg_per_s,
+  stepLimit: false,
+  // Step-rate cap expressed in deg/s: steps/s / (steps per degree).
+  stepRateDegPerS: CFG.needle.max_step_rate_hz / (CFG.motor.total_steps / CFG.motor.total_travel_deg),
+  ledAlign: false,
+};
+
+/* ---------------- helpers ---------------- */
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const rad = d => d * Math.PI / 180;
+/** Point at angle a (deg, 0 = straight up, clockwise positive) and radius r, centre (0,0). */
+const pt = (a, r) => [r * Math.sin(rad(a)), -r * Math.cos(rad(a))];
+const f2 = n => n.toFixed(2);
+
+/** Linear value -> dial angle (deg from straight up), symmetric about up, clamped both ends. */
+function valueToAngle(v, min, max, sweep) {
+  return -sweep / 2 + clamp((v - min) / (max - min), 0, 1) * sweep;
+}
+function angleToValue(a, min, max, sweep) {
+  return min + clamp((a + sweep / 2) / sweep, 0, 1) * (max - min);
+}
+/** SVG annular sector between angles a0..a1 (clockwise), radii r0 (inner) .. r1 (outer). */
+function sectorPath(a0, a1, r0, r1) {
+  if (a1 - a0 < 0.01) return "";
+  const large = (a1 - a0) > 180 ? 1 : 0;
+  const [x0, y0] = pt(a0, r1), [x1, y1] = pt(a1, r1), [x2, y2] = pt(a1, r0), [x3, y3] = pt(a0, r0);
+  return `M${f2(x0)} ${f2(y0)}A${r1} ${r1} 0 ${large} 1 ${f2(x1)} ${f2(y1)}L${f2(x2)} ${f2(y2)}A${r0} ${r0} 0 ${large} 0 ${f2(x3)} ${f2(y3)}Z`;
+}
+function arcPath(a0, a1, r) {
+  const large = (a1 - a0) > 180 ? 1 : 0;
+  const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
+  return `M${f2(x0)} ${f2(y0)}A${r} ${r} 0 ${large} 1 ${f2(x1)} ${f2(y1)}`;
+}
+
+/* =====================================================================
+ * SIMULATED DRIVE — precomputed at fixed dt so every style sees the
+ * identical sequence and playback speed doesn't change the physics.
+ * ===================================================================== */
+const SIM_DT = 1 / 240;
+function buildTimeline() {
+  const frames = [];
+  const rpmFor = (v, g) => g <= 0 ? CAR.idle_rpm
+    : Math.min(CAR.max_rpm, Math.max(CAR.idle_rpm, v / CAR.ratios[g - 1] * 1000));
+  let v = 0, g = 0, rpm = CAR.idle_rpm, sig = true, phase = "idle", pt_ = 0;
+  let shiftFrom = 0, shiftTo = 0;
+  for (let guard = 0; guard < 1e6; guard++) {
+    frames.push({ mph: v, rpm, gear: g, sig, phase });
+    pt_ += SIM_DT;
+    if (phase === "idle") {                       // 1.5 s idle in N
+      if (pt_ >= 1.5) { phase = "accel"; g = 1; pt_ = 0; }
+    } else if (phase === "accel") {               // dv/dt = 18 (1 - v/215)
+      v += 18 * (1 - v / 215) * SIM_DT;
+      if (v >= 200) { v = 200; phase = "hold"; pt_ = 0; }
+      rpm = rpmFor(v, g);
+      if (phase === "accel" && g < 6 && rpm >= UPSHIFT_RPM) {
+        phase = "shift"; pt_ = 0; shiftFrom = rpm; g++; shiftTo = rpmFor(v, g);
+      }
+    } else if (phase === "shift") {               // speed held, rpm falls to new gear
+      const s = Math.min(1, pt_ / SHIFT_TIME);
+      rpm = shiftFrom + (shiftTo - shiftFrom) * s;
+      if (pt_ >= SHIFT_TIME) { phase = "accel"; pt_ = 0; }
+    } else if (phase === "hold") {                // 1 s at 200 mph
+      rpm = rpmFor(v, g);
+      if (pt_ >= 1) { phase = "brake"; pt_ = 0; }
+    } else if (phase === "brake") {               // 40 mph/s, downshift under 3000 rpm
+      v = Math.max(0, v - BRAKE_MPH_S * SIM_DT);
+      if (g > 1 && rpmFor(v, g) < DOWNSHIFT_RPM) g--;
+      rpm = rpmFor(v, g);
+      if (v <= 0) { v = 0; g = 0; rpm = CAR.idle_rpm; phase = "idle2"; pt_ = 0; }
+    } else if (phase === "idle2") {               // 1.5 s idle in N
+      if (pt_ >= 1.5) { phase = "nosig"; sig = false; pt_ = 0; }
+    } else if (phase === "nosig") {               // 1 s no signal, then loop
+      if (pt_ >= 1.0) break;
+    }
+  }
+  return frames;
+}
+const TL = buildTimeline();
+const T_TOTAL = TL.length * SIM_DT;
+const PHASE_LABEL = { idle: "idle (N)", accel: "accelerating", shift: "shifting", hold: "holding 200",
+                      brake: "braking", idle2: "idle (N)", nosig: "NO SIGNAL" };
+
+/* =====================================================================
+ * NEEDLE MODEL — mirrors the firmware chain:
+ *   target -> first-order lag (alpha = 1 - exp(-dt/tau)) -> slew clamp
+ *   (-> motor step-rate clamp, optional here).
+ * Position is degrees of travel from the zero stop (0 .. sweep).
+ * ===================================================================== */
+class NeedleModel {
+  constructor() { this.pos = 0; }               // boots at the zero stop
+  step(target, dt) {
+    const alpha = P.tau > 0 ? 1 - Math.exp(-dt / P.tau) : 1;
+    let d = (target - this.pos) * alpha;
+    const lim = P.slew * dt;
+    d = clamp(d, -lim, lim);
+    if (P.stepLimit) { const l2 = P.stepRateDegPerS * dt; d = clamp(d, -l2, l2); }
+    this.pos += d;
+    return this.pos;
+  }
+}
+
+/* =====================================================================
+ * LED RING — 24 LEDs at 15° pitch. Arc LEDs 0..17 are centred on top
+ * (-127.5° .. +127.5°); 18..23 sit at the bottom and stay off.
+ * State per LED: 'off' | 'dim' (unlit red zone) | 'g' | 'y' | 'r'
+ * ===================================================================== */
+const LED_PITCH = 360 / CFG.led_ring.count;
+const ARC_N = CFG.led_ring.arc_led_count;
+const ledAngle = i => -(ARC_N - 1) * LED_PITCH / 2 + i * LED_PITCH;   // physical angle of LED i
+const redStartRpm = () => CAR.max_rpm + CFG.redline.zone_start_offset_rpm;
+
+/** RPM value each arc LED represents (lights when rpm >= this). null = unused. */
+function ledValues() {
+  const t = CFG.tach, out = [];
+  for (let i = 0; i < CFG.led_ring.count; i++) {
+    if (i >= ARC_N) { out.push(null); continue; }
+    if (P.ledAlign) {
+      const a = ledAngle(i);
+      out.push(Math.abs(a) <= P.sweep / 2 ? angleToValue(a, t.min_value, t.max_value, P.sweep) : null);
+    } else {
+      out.push(t.min_value + (i + 0.5) / ARC_N * (t.max_value - t.min_value));   // centre of slice i
+    }
+  }
+  return out;
+}
+/** Compute LED states for this frame. flashOn = shift-light phase. */
+function ledStates(rpm, sig, flashOn) {
+  const vals = ledValues(), rs = redStartRpm();
+  const shift = sig && rpm >= CFG.redline.shift_flash_pct * CAR.max_rpm;
+  return vals.map(v => {
+    if (v === null || !sig) return "off";
+    if (shift) return flashOn ? "r" : "off";
+    if (rpm >= v) return v >= rs ? "r" : v >= 0.6 * rs ? "y" : "g";
+    return v >= rs ? "dim" : "off";
+  });
+}
+const LED_ON = { g: "#2bff5e", y: "#ffd21f", r: "#ff2a1a" };
+
+/* =====================================================================
+ * STYLES — each provides: defs, bezel+face, tick/label look, red zone,
+ * needle shape, centre cap, LED look. Geometry is in a 200x200 viewBox
+ * centred on (0,0). Face radius ~82, LED ring at r 93.
+ * ===================================================================== */
+const STYLES = [
+  {
+    id: "classic", num: "A", name: "Classic OEM",
+    blurb: "Black face, white ticks and numerals, orange needle with a centre cap, subtle bezel. The LEDs sit as small dots around the bezel.",
+    ticks: { speedo: {}, tach: {} },                     // use config/gauge.json tick spacing
+    defs: u => `
+      <radialGradient id="${u}f" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#1f2226"/><stop offset="1" stop-color="#060607"/></radialGradient>
+      <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a6e74"/><stop offset=".5" stop-color="#1c1d20"/><stop offset="1" stop-color="#45484d"/></linearGradient>
+      <radialGradient id="${u}c" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#4a4d52"/><stop offset="1" stop-color="#0b0b0c"/></radialGradient>`,
+    face: u => `<circle r="88" fill="url(#${u}b)"/><circle r="82" fill="url(#${u}f)"/>
+                <circle r="81" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="2"/>`,
+    redZone: (a0, a1) => `<path d="${sectorPath(a0, a1, 73, 78)}" fill="#e8321e"/>`,
+    glowR: [70, 80],
+    tickR: 78, major: { len: 10, w: 2.2, c: "#f4f4f4" }, minor: { len: 5, w: 1, c: "#cfcfcf" },
+    label: (kind) => ({ r: kind === "tach" ? 58 : 57, size: kind === "tach" ? 12 : 9.5, weight: 500,
+                        font: "'Helvetica Neue', Arial, sans-serif", c: "#f0f0f0", red: "#ff5a3c" }),
+    unit: kind => `<text y="30" text-anchor="middle" font-family="Arial, sans-serif" font-size="6.5" fill="#9aa0a6" letter-spacing=".8">${kind === "tach" ? "×1000 r/min" : "MPH"}</text>`,
+    needle: `<polygon points="-2.4,14 -1.1,-70 0,-76 1.1,-70 2.4,14" fill="#ff5a14"/>
+             <polygon points="-0.5,10 -0.3,-70 0,-74 0.3,-70 0.5,10" fill="#ffb27a" opacity=".6"/>`,
+    cap: u => `<circle r="8.5" fill="url(#${u}c)" stroke="#6b6f75" stroke-width="1"/>`,
+    led: (x, y, a, i) => `<circle data-halo="${i}" cx="${f2(x)}" cy="${f2(y)}" r="6" opacity="0"/>
+                          <circle data-led="${i}" cx="${f2(x)}" cy="${f2(y)}" r="2.8" stroke="#000" stroke-width=".6"/>`,
+    ledOff: "#232527",
+  },
+  {
+    id: "motorsport", num: "B", name: "Motorsport Minimal",
+    blurb: "Flat, high contrast. Sparse ticks, big bold numerals, a thick red zone and a white needle. The LEDs are bar segments, like a race-car shift light.",
+    ticks: { speedo: { major: 20, minor: 0, label: 40 }, tach: { major: 1000, minor: 1, label: 1000 } },
+    defs: () => "",
+    face: () => `<circle r="88" fill="#1b1c1e"/><circle r="84" fill="#0a0a0a"/>`,
+    redZone: (a0, a1) => `<path d="${sectorPath(a0, a1, 66, 84)}" fill="#e10600"/>`,
+    glowR: [64, 86],
+    tickR: 80, major: { len: 13, w: 4, c: "#ffffff" }, minor: { len: 6, w: 2, c: "#bdbdbd" },
+    label: (kind) => ({ r: kind === "tach" ? 54 : 53, size: kind === "tach" ? 17 : 14, weight: 900,
+                        font: "'Arial Black', 'Segoe UI Black', Arial, sans-serif", c: "#ffffff", red: "#ffffff" }),
+    unit: kind => `<text y="34" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="8" fill="#ffffff" letter-spacing="1">${kind === "tach" ? "RPM ×1000" : "MPH"}</text>`,
+    needle: `<polygon points="-3.6,16 -2.2,-74 2.2,-74 3.6,16" fill="#ffffff"/>`,
+    cap: () => `<circle r="10" fill="#e10600"/><circle r="3" fill="#0a0a0a"/>`,
+    led: (x, y, a, i) => `<g transform="translate(${f2(x)} ${f2(y)}) rotate(${a})">
+                            <rect data-halo="${i}" x="-6" y="-5" width="12" height="10" rx="3" opacity="0"/>
+                            <rect data-led="${i}" x="-3.6" y="-2.6" width="7.2" height="5.2" rx="1"/></g>`,
+    ledOff: "#202123",
+  },
+  {
+    id: "heritage", num: "C", name: "Heritage Cream",
+    blurb: "A vintage look: cream face, black serif numerals, a fine black needle, chrome bezel. The LEDs are small jewels set into the bezel.",
+    ticks: { speedo: { major: 20, minor: 3, label: 20 }, tach: { major: 1000, minor: 4, label: 1000 } },
+    defs: u => `
+      <radialGradient id="${u}f" cx="50%" cy="45%" r="62%"><stop offset="0" stop-color="#f8f2e2"/><stop offset=".85" stop-color="#e8dcc0"/><stop offset="1" stop-color="#cdbd99"/></radialGradient>
+      <linearGradient id="${u}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfbfb"/><stop offset=".35" stop-color="#8c8c8c"/><stop offset=".6" stop-color="#ececec"/><stop offset="1" stop-color="#5e5e5e"/></linearGradient>
+      <radialGradient id="${u}c" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#a9a9a9"/><stop offset="1" stop-color="#4a4a4a"/></radialGradient>`,
+    face: u => `<circle r="88" fill="url(#${u}b)"/><circle r="83" fill="#1a1a1a"/><circle r="82" fill="url(#${u}f)"/>`,
+    redZone: (a0, a1) => `<path d="${sectorPath(a0, a1, 75.5, 78.5)}" fill="#b3121b"/>`,
+    glowR: [72, 80],
+    arcLine: { r: 78.5, w: 0.8, c: "#1a1a1a" },
+    tickR: 78.5, major: { len: 9, w: 1.8, c: "#151515" }, minor: { len: 4.5, w: 0.8, c: "#151515" },
+    label: (kind) => ({ r: kind === "tach" ? 60 : 59, size: kind === "tach" ? 12.5 : 10, weight: 700,
+                        font: "Georgia, 'Times New Roman', serif", c: "#141414", red: "#b3121b" }),
+    unit: kind => `<text y="28" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="6.5" fill="#3a3328">${kind === "tach" ? "R.P.M. × 1000" : "Miles per Hour"}</text>`,
+    needle: `<polygon points="-1.6,16 -0.7,-72 0,-75 0.7,-72 1.6,16" fill="#111"/>
+             <circle cy="15" r="4.2" fill="#111"/>`,
+    cap: u => `<circle r="6.5" fill="url(#${u}c)" stroke="#555" stroke-width=".6"/>`,
+    led: (x, y, a, i) => `<circle data-halo="${i}" cx="${f2(x)}" cy="${f2(y)}" r="5.5" opacity="0"/>
+                          <circle data-led="${i}" cx="${f2(x)}" cy="${f2(y)}" r="2.6" stroke="#b08d57" stroke-width="1"/>`,
+    ledOff: "#3a3530",
+  },
+];
+
+/* =====================================================================
+ * GAUGE BUILDER — generic dial: face, red zone, ticks, labels, LEDs,
+ * needle group (rotated each frame), cap.
+ * ===================================================================== */
+function gaugeSVG(S, kind, sweep) {
+  const u = `${S.id}-${kind}-`;                        // unique id prefix for gradients
+  const g = CFG[kind], o = S.ticks[kind] || {};
+  const min = g.min_value, max = g.max_value;
+  const major = o.major ?? g.major_tick_every;
+  const nMinor = o.minor ?? g.minor_ticks_per_major;   // minor ticks BETWEEN two majors
+  const labelEvery = o.label ?? g.label_every;
+  const div = g.label_divisor || 1;
+  const A = v => valueToAngle(v, min, max, sweep);
+  const rs = kind === "tach" ? redStartRpm() : Infinity;
+
+  let s = `<svg viewBox="-100 -100 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${S.name} ${kind}">`;
+  s += `<defs>${S.defs(u)}</defs>`;
+  s += S.face(u);
+
+  if (kind === "tach") {
+    // LED ring around the face
+    for (let i = 0; i < CFG.led_ring.count; i++) {
+      const a = i < ARC_N ? ledAngle(i) : ledAngle(ARC_N - 1) + (i - ARC_N + 1) * LED_PITCH;
+      const [x, y] = pt(a, 93.5);
+      s += S.led(x, y, a, i);
+    }
+    // painted red zone + flash glow overlay
+    s += S.redZone(A(rs), A(max));
+    s += `<path data-glow d="${sectorPath(A(rs), A(max), S.glowR[0], S.glowR[1])}" fill="#ff3a20" opacity="0"/>`;
+  }
+  if (S.arcLine) s += `<path d="${arcPath(A(min), A(max), S.arcLine.r)}" fill="none" stroke="${S.arcLine.c}" stroke-width="${S.arcLine.w}"/>`;
+
+  // ticks
+  const step = major / (nMinor + 1);
+  const nSteps = Math.round((max - min) / step);
+  for (let k = 0; k <= nSteps; k++) {
+    const v = min + k * step, isMajor = k % (nMinor + 1) === 0;
+    const t = isMajor ? S.major : S.minor, a = A(v);
+    const [x0, y0] = pt(a, S.tickR), [x1, y1] = pt(a, S.tickR - t.len);
+    s += `<line x1="${f2(x0)}" y1="${f2(y0)}" x2="${f2(x1)}" y2="${f2(y1)}" stroke="${t.c}" stroke-width="${t.w}" stroke-linecap="butt"/>`;
+  }
+  // labels (upright)
+  const L = S.label(kind);
+  for (let v = min; v <= max + 1e-9; v += labelEvery) {
+    const [x, y] = pt(A(v), L.r);
+    const c = v >= rs ? L.red : L.c;
+    s += `<text x="${f2(x)}" y="${f2(y)}" text-anchor="middle" dominant-baseline="central" font-family="${L.font.replace(/"/g, "'")}" ` +
+         `font-size="${L.size}" font-weight="${L.weight}" fill="${c}">${Math.round(v / div)}</text>`;
+  }
+  s += S.unit(kind);
+  s += `<g data-needle>${S.needle}</g>`;
+  s += S.cap(u);
+  return s + `</svg>`;
+}
+
+/** OLED-like gear + mph screen, 128x64 aspect like the real SSD1306/SH1106. */
+function screenSVG() {
+  return `<svg viewBox="0 0 128 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="gear screen">
+    <rect width="128" height="64" fill="#000"/>
+    <text data-gear x="64" y="40" text-anchor="middle" font-family="Consolas, 'Cascadia Mono', ui-monospace, monospace"
+          font-weight="700" font-size="44" fill="#e8f4ff">N</text>
+    <text data-mph x="64" y="59" text-anchor="middle" font-family="Consolas, 'Cascadia Mono', ui-monospace, monospace"
+          font-size="12" fill="#e8f4ff">0 mph</text>
+    <text data-nosig x="64" y="37" text-anchor="middle" font-family="Consolas, 'Cascadia Mono', ui-monospace, monospace"
+          font-weight="700" font-size="14" fill="#e8f4ff" visibility="hidden">NO SIGNAL</text>
+  </svg>`;
+}
+
+/* =====================================================================
+ * PAGE: build panels, keep element refs, re-layout on slider change.
+ * ===================================================================== */
+const stylesEl = document.getElementById("styles");
+let views = [];            // [{S, spdNeedle, tachNeedle, leds[], halos[], glow, gear, mph, nosig, cache}]
+
+function buildAll() {
+  stylesEl.innerHTML = STYLES.map(S => `
+    <section class="panel">
+      <h2><span>${S.num}</span>${S.name}</h2>
+      <p>${S.blurb}</p>
+      <div class="cluster ${S.id}">
+        <div class="g">${gaugeSVG(S, "speedo", P.sweep)}</div>
+        <div class="scr ${S.id}">${screenSVG()}<div class="cap">OLED</div></div>
+        <div class="g">${gaugeSVG(S, "tach", P.sweep)}</div>
+      </div>
+    </section>`).join("");
+  views = [...stylesEl.querySelectorAll(".panel")].map((panel, i) => {
+    const gs = panel.querySelectorAll(".g svg");
+    const leds = [], halos = [];
+    gs[1].querySelectorAll("[data-led]").forEach(e => leds[+e.dataset.led] = e);
+    gs[1].querySelectorAll("[data-halo]").forEach(e => halos[+e.dataset.halo] = e);
+    return {
+      S: STYLES[i],
+      spdNeedle: gs[0].querySelector("[data-needle]"),
+      tachNeedle: gs[1].querySelector("[data-needle]"),
+      glow: gs[1].querySelector("[data-glow]"),
+      leds, halos,
+      gear: panel.querySelector("[data-gear]"),
+      mph: panel.querySelector("[data-mph]"),
+      nosig: panel.querySelector("[data-nosig]"),
+      cache: {},
+    };
+  });
+  render(true);
+}
+
+/* ---------------- animation state ---------------- */
+const spd = new NeedleModel(), tach = new NeedleModel();
+let simT = 0, lastTs = null, playing = true, rate = 1;
+let cur = TL[0], flashOn = false, shiftActive = false;
+
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (lastTs === null) lastTs = ts;
+  const realDt = Math.min(0.1, (ts - lastTs) / 1000);   // clamp after tab switches
+  lastTs = ts;
+  if (!playing || realDt <= 0) return;
+  const dt = realDt * rate;                             // sim time step (slow-mo slows the needle model too)
+  simT = (simT + dt) % T_TOTAL;
+  cur = TL[Math.min(TL.length - 1, Math.floor(simT / SIM_DT))];
+
+  // targets in degrees of travel (0..sweep); no signal -> zero
+  const tS = cur.sig ? valueToAngle(cur.mph, CFG.speedo.min_value, CFG.speedo.max_value, P.sweep) + P.sweep / 2 : 0;
+  const tR = cur.sig ? valueToAngle(cur.rpm, CFG.tach.min_value, CFG.tach.max_value, P.sweep) + P.sweep / 2 : 0;
+  spd.step(tS, dt);
+  tach.step(tR, dt);
+
+  flashOn = Math.floor(simT * CFG.redline.shift_flash_hz * 2) % 2 === 0;   // 50% duty at shift_flash_hz
+  shiftActive = cur.sig && cur.rpm >= CFG.redline.shift_flash_pct * CAR.max_rpm;
+  render(false);
+}
+
+function render(force) {
+  const half = P.sweep / 2;
+  const rotS = `rotate(${(clamp(spd.pos, 0, P.sweep) - half).toFixed(2)})`;
+  const rotT = `rotate(${(clamp(tach.pos, 0, P.sweep) - half).toFixed(2)})`;
+  const states = ledStates(cur.rpm, cur.sig, flashOn);
+  const gearTxt = cur.gear < 0 ? "R" : cur.gear === 0 ? "N" : String(cur.gear);
+  const mphTxt = `${Math.round(cur.mph)} mph`;
+  const glowOn = shiftActive && flashOn;
+
+  for (const v of views) {
+    v.spdNeedle.setAttribute("transform", rotS);
+    v.tachNeedle.setAttribute("transform", rotT);
+    const c = v.cache;
+    for (let i = 0; i < states.length; i++) {
+      const st = states[i];
+      if (!force && c["l" + i] === st) continue;
+      c["l" + i] = st;
+      const core = v.leds[i], halo = v.halos[i];
+      if (st === "off") { core.setAttribute("fill", v.S.ledOff); halo.setAttribute("opacity", "0"); }
+      else if (st === "dim") { core.setAttribute("fill", "#5a1410"); halo.setAttribute("fill", LED_ON.r); halo.setAttribute("opacity", "0.12"); }
+      else { core.setAttribute("fill", LED_ON[st]); halo.setAttribute("fill", LED_ON[st]); halo.setAttribute("opacity", "0.45"); }
+    }
+    if (force || c.glow !== glowOn) { c.glow = glowOn; v.glow.setAttribute("opacity", glowOn ? "0.55" : "0"); }
+    if (force || c.sig !== cur.sig) {
+      c.sig = cur.sig;
+      v.gear.setAttribute("visibility", cur.sig ? "visible" : "hidden");
+      v.mph.setAttribute("visibility", cur.sig ? "visible" : "hidden");
+      v.nosig.setAttribute("visibility", cur.sig ? "hidden" : "visible");
+    }
+    if (force || c.gear !== gearTxt) { c.gear = gearTxt; v.gear.textContent = gearTxt; }
+    if (force || c.mph !== mphTxt) { c.mph = mphTxt; v.mph.textContent = mphTxt; }
+  }
+  updateReadout(force);
+}
+
+/* ---------------- readout (throttled) ---------------- */
+const readoutEl = document.getElementById("readout");
+let lastReadout = 0;
+function updateReadout(force) {
+  const now = performance.now();
+  if (!force && now - lastReadout < 100) return;
+  lastReadout = now;
+  const gearTxt = cur.gear < 0 ? "R" : cur.gear === 0 ? "N" : cur.gear;
+  const needleMph = angleToValue(spd.pos - P.sweep / 2, CFG.speedo.min_value, CFG.speedo.max_value, P.sweep);
+  const needleRpm = angleToValue(tach.pos - P.sweep / 2, CFG.tach.min_value, CFG.tach.max_value, P.sweep);
+  readoutEl.innerHTML =
+    `<span>t <b>${simT.toFixed(1)}</b> / ${T_TOTAL.toFixed(1)} s</span>` +
+    `<span>phase <b>${PHASE_LABEL[cur.phase]}</b></span>` +
+    `<span>sweep <b>${P.sweep}°</b></span>` +
+    `<span>speed <b>${cur.mph.toFixed(1)}</b> mph (needle ${needleMph.toFixed(1)})</span>` +
+    `<span>rpm <b>${Math.round(cur.rpm)}</b> (needle ${Math.round(needleRpm)})</span>` +
+    `<span>gear <b>${cur.sig ? gearTxt : "–"}</b></span>` +
+    `<span>red zone from <b>${redStartRpm()}</b></span>` +
+    `<span>shift light <b>${shiftActive ? "FLASHING" : "off"}</b> (≥ ${Math.round(CFG.redline.shift_flash_pct * CAR.max_rpm)})</span>`;
+}
+
+/* ---------------- controls ---------------- */
+const $ = id => document.getElementById(id);
+function bindRange(id, fmt, apply) {
+  const el = $(id), out = $("v-" + id);
+  const upd = () => { const x = parseFloat(el.value); out.textContent = fmt(x); apply(x); };
+  el.addEventListener("input", upd);
+  upd();
+}
+bindRange("sweep", x => `${x}°`, x => {
+  // Keep needles at the same fraction of travel when the dial is re-laid out.
+  const k = x / P.sweep; spd.pos *= k; tach.pos *= k;
+  P.sweep = x; buildAll();
+});
+bindRange("size", x => `${x} px`, x => document.documentElement.style.setProperty("--size", x + "px"));
+bindRange("tau", x => `${x.toFixed(2)} s`, x => { P.tau = x; });
+bindRange("slew", x => `${x} °/s`, x => { P.slew = x; });
+$("v-steplim").textContent = `${Math.round(P.stepRateDegPerS)} °/s`;
+$("steplim").addEventListener("change", e => { P.stepLimit = e.target.checked; });
+$("ledalign").addEventListener("change", e => { P.ledAlign = e.target.checked; render(true); });
+$("play").addEventListener("click", () => {
+  playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; lastTs = null;
+});
+$("speed").addEventListener("change", e => { rate = parseFloat(e.target.value); });
+$("restart").addEventListener("click", () => { simT = 0; spd.pos = 0; tach.pos = 0; cur = TL[0]; render(true); });
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
