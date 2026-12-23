@@ -2,7 +2,7 @@
 
 I built a physical analog gauge cluster for my desk. It has two real needles (speed and rpm), an LED ring that shows each car's redline and flashes when it's time to shift, and a small screen with the gear, speed and shift points. It plugs into a Windows PC over USB and follows live **Forza Horizon 6** telemetry. There's also a browser version of the gauges for a phone, which needs no hardware.
 
-This is a personal project. I've built one, it was my first time soldering, and it works. I designed and built the hardware; the code was written with Claude Code. I'm not selling it; I'm sharing everything so you can build your own. I have no affiliation with Forza, Xbox, or any car maker.
+This is a personal project. I've built one, it was my first time soldering, and it works. I designed and built the hardware; the code was written with Claude Code. I'm not selling it; I'm sharing everything so you can build your own. I have no affiliation with Forza, Xbox, or any car maker. Here is a hastily shot and edited video of it working https://www.youtube.com/watch?v=s1suh3p8wpw
 
 ## Build your own
 
